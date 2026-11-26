@@ -1,0 +1,5 @@
+# Put this file in the NetBeans project root (same folder as build.xml).
+# Oracle 26ai Free in Docker: port 1522, service name FREEPDB1 (never SID xe).
+db.url=jdbc:oracle:thin:@localhost:1522/FREEPDB1
+db.user=your_schema_user
+db.password=your_password

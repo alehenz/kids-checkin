@@ -1,0 +1,6 @@
+# NetBeans build output
+build/
+dist/
+nbproject/private/
+# Local database credentials: never commit
+db.properties
