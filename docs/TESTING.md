@@ -1,0 +1,46 @@
+# Test scenarios
+
+Run against a freshly loaded database (`kids_checkin_schema_v3.sql`, then `kids_checkin_seed_data.sql`). Scenarios are ordered so each builds on the previous one. Demo accounts are listed in the README.
+
+## Core check-in and checkout
+
+| # | Steps | Expected result |
+|---|---|---|
+| 1 | Log in as `ksmith`, start a shift | Refused: clearance pending |
+| 2 | Log in as `mlopez`, start a Counter shift for Sunday 11 AM | Parent and volunteer tabs both visible |
+| 3 | Check in Sofia and Mateo (search "sof") | Two child tags and one parent tag in the Output window, one shared code |
+| 4 | Check in Sofia again | Refused: already checked in |
+| 5 | Check in Mia Chen, then Ethan Chen | Refused: not yet walking; outside ages 1 to 12 |
+| 6 | Check out, room Preschool, enter the Lopez code | Only Sofia listed |
+| 7 | Same code in the Toddlers room | Refused; message names the rooms the children are in |
+| 8 | Check out Sofia, then Mateo from his room | Code expires after the last child |
+| 9 | Enter the expired code again | Refused: do not release |
+
+## Registration
+
+| # | Steps | Expected result |
+|---|---|---|
+| 10 | Check in tab, search "zzz", answer Yes | Counter registration opens; after saving, the new family is selected and ready to check in |
+| 11 | Same, with consent unchecked | Refused: consent required |
+| 12 | Login screen > Claim counter registration: Chen, 416-555-0122 | Grace Chen gets a login; household becomes Active |
+| 13 | Login screen > New parent account, log in, My family > add a child | Child saved and findable in check-in search |
+
+## Safety features
+
+| # | Steps | Expected result |
+|---|---|---|
+| 14 | Room roster, select a child, Undo | Row kept as Cancelled with the volunteer's name and time |
+| 15 | Check out > No valid code, family Lopez, ID name `Jorge Lopez` | DO NOT RELEASE; incident recorded |
+| 16 | Same, ID name `Rosa Martinez`, approver `mlopez` | Refused: approver must be an admin |
+| 17 | Same, approver `dreyes` / `Admin123!` | Released and recorded as an override |
+| 18 | Check in a family, then Reprint tags | Same code, tags marked REPRINT, only children still checked in |
+| 19 | Reprint for a family with no check-in today | Refused: nothing to reprint |
+
+## Administration and reports
+
+| # | Steps | Expected result |
+|---|---|---|
+| 20 | Log in as `dreyes`, Services > close Sunday 11 AM while children are checked in | Refused: children still checked in |
+| 21 | Reports > last week's service > Incidents | Mateo's incident from the seed data |
+| 22 | Log in as `mlopez` > Check-in history | Last week's attendance for Sofia and Mateo |
+| 23 | Log in as `dreyes` > Volunteers > approve Kevin Smith | `ksmith` can now start a shift |

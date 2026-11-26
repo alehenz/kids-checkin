@@ -1,77 +1,152 @@
-# Kids Check-In (INFO 5100)
+# Kids Check-In
 
-Java Swing + Oracle (Docker) church kids check-in system. Tabs appear by role,
-so one person who is a parent, volunteer and admin sees all three sets.
+A Java Swing desktop system that helps a church kids ministry keep children safe from drop-off to pickup. Parents register their families, volunteers check children in and out with matching security codes, and administrators manage volunteers, services, and safety reports.
 
-| Role | Features |
+Built for INFO 5100 (Application Engineering and Development) at Northeastern University Toronto.
+
+## The problem
+
+Church kids programs care for children whose parents are in another room, often across several services each Sunday. Without a system, check-in runs on paper lists and memory, and three things go wrong:
+
+- **Children can be released to the wrong adult.** There is no reliable way to confirm that the person at the door is authorized to pick up a child, or to stop someone a family has asked the church to keep away.
+- **Volunteers see too little or too much.** The adult in the room needs to know about a severe allergy or a sensory need, but a child's medical details should not be printed on a sticker for every passerby to read.
+- **There is no record.** When something happens, nobody can say with certainty who was in the room, who checked the child in, or who released them.
+
+Kids Check-In addresses each of these with matched pickup codes, role-based access to care information, and a complete audit trail of every check-in, checkout, override, and incident.
+
+## Roles
+
+| Role | What they do |
 |---|---|
-| Parent | Create account, claim a counter registration, family details, add a guardian, register and update children, pickup list (including do-not-release), check-in history |
-| Volunteer | Start shift, check in (with counter registration for new families), check out by code or photo ID override, room roster with two-adult warning, undo check-in, report incident |
-| Admin | Register volunteers (new or existing adult), review pending (approve/reject), deactivate, schedule/open/close services, reports |
+| **Parent / Guardian** | Registers the family and children, keeps care information current, manages who may (or may not) pick up their children, views attendance history |
+| **Volunteer** | Starts a shift for a service, checks children in and out, registers first-time families at the counter, views the room roster, reports incidents |
+| **Admin (Pastor)** | Registers and reviews volunteers, schedules and closes services, approves no-code pickups, runs reports |
 
-## Setup in NetBeans (Ant)
+One person can hold several roles. A parent who also volunteers sees both sets of screens.
 
-1. File > New Project > Java with Ant > Java Application. Name it `KidsCheckIn`,
-   uncheck "Create Main Class".
-2. Copy the `src/kidscheckin` folder into the project's `src` folder.
-3. Right-click Libraries > Add JAR/Folder > add the Oracle JDBC driver (`ojdbc11.jar`).
-4. Put `db.properties` in the project root (next to `build.xml`) and fill in your
-   schema user and password.
-5. Project Properties > Run > Main Class: `kidscheckin.KidsCheckInApp`.
+## Key features
 
-## Database
+**Check-in**
+- Search for a family by any member's name (parent, child, or family name)
+- Automatic room assignment by age on the service date, with room capacity limits
+- One pickup code per family per service, shared by siblings in different rooms
+- Printed tags (simulated in the console): allergies printed in full, other care needs shown only as a "see care notes" flag
+- First-time families registered at the counter, then checked in without leaving the screen
+- Reprint tags if the printer fails, marked as reprints
 
-Run `00_create_user.sql` once as SYSTEM (connected to FREEPDB1). Then, connected as the new user, run:
+**Checkout**
+- Scan or type the parent's code; only children in that room under that code are released
+- Wrong room detection: the system tells the volunteer where the other children are
+- No-code pickup: photo ID name checked against guardians, the authorized pickup list, and a do-not-release list, then approved by an admin who is not the volunteer doing the checkout
+- Refused pickups are recorded as incidents automatically
+
+**Safety and administration**
+- Room roster with a two-adult rule warning
+- Undo a mistaken check-in (the record is kept as Cancelled, with who and when)
+- Volunteer clearance workflow: Pending, Approved, Rejected, Inactive
+- A service cannot be closed while any child is still checked in
+- Reports: attendance by room, incidents, no-code overrides, first-time children, volunteers on duty
+
+## Architecture
+
+The application is layered so that each layer has one responsibility and depends only on the layer below it through interfaces.
+
+| Layer | Package | Responsibility |
+|---|---|---|
+| View | `ui` | Swing screens only: no SQL, no business rules |
+| Controller | `controller` | Translates user actions into service calls |
+| Service | `service` | Business rules and transactions |
+| Data access | `dao`, `dao.oracle` | DAO interfaces and their JDBC implementations; all SQL lives here |
+| Model | `model` | Domain classes and enums |
+
+**Design patterns**
+- **MVC** separates the Swing views from the logic behind them.
+- **DAO** keeps all SQL behind interfaces, so the database can be swapped without touching business logic.
+- **Strategy** (`TagPrinter`) lets the console printer be replaced by a real label printer.
+- **Singleton** (`DatabaseConnection`) manages the single JDBC connection for this desktop app.
+- **Dependency injection** by hand: `AppContext` is the only class that chooses implementations.
+
+**Data integrity in the database.** Key safety rules are enforced by Oracle constraints, not only by Java code. For example: one code per family per service, a classroom volunteer must have a room, an override must name an approver who is not the checkout volunteer, and a cancelled check-in must record who cancelled it.
+
+## Tech stack
+
+- Java 17+, Swing
+- Oracle AI Database 26ai Free, running in Docker
+- JDBC (Oracle `ojdbc11` driver)
+- NetBeans (Ant project)
+
+## Setup
+
+### 1. Start the database
+
+```bash
+docker start oracle26ai
+docker ps        # wait until the status shows (healthy)
+```
+
+The app expects Oracle on `localhost:1522`, service name `FREEPDB1`. If you are creating the container for the first time, publish container port 1521 on host port 1522 and mount a volume at `/opt/oracle/oradata` so data survives restarts.
+
+### 2. Create the schema
+
+Connect as `SYSTEM` to `localhost:1522/FREEPDB1` (SQL Developer or any Oracle client) and run `00_create_user.sql`. Then connect as the new `kidscheckin` user and run, in order:
+
 1. `kids_checkin_schema_v3.sql`
 2. `kids_checkin_seed_data.sql`
 
-## Architecture (MVC + DAO)
+### 3. Configure the connection
 
-| Package | Responsibility |
-|---|---|
-| `ui` | Swing views only. No SQL, no business rules. |
-| `controller` | Translates UI events into service calls. |
-| `service` | Business rules and transactions. |
-| `dao` / `dao.oracle` | Interfaces / Oracle JDBC implementations. All SQL lives here. |
-| `model` | Domain classes and enums. |
-| `printing` | `TagPrinter` strategy; `ConsoleTagPrinter` simulates the printer. |
-| `db` | `DatabaseConnection` singleton. |
-| `AppContext` | Composition root: the only class that picks implementations. |
+Copy `db.properties.example` to `db.properties` in the project root and enter the database user and password. `db.properties` is excluded from Git so credentials are never committed.
 
-## Test scenarios (with seed data)
+### 4. Open and run in NetBeans
 
-Core check-in and check-out
+1. File > Open Project > select this folder.
+2. Confirm the Oracle driver in `lib/` is listed under Libraries.
+3. Project Properties > Run > Main Class: `kidscheckin.KidsCheckInApp`.
+4. Clean and Build, then Run. Printed tags appear in the Output window.
 
-| # | Steps | Expected |
+## Demo accounts
+
+| Username | Password | Roles |
 |---|---|---|
-| 1 | Log in as `ksmith`, start a shift | Refused: clearance pending |
-| 2 | Log in as `mlopez`, start Counter shift, Sunday 11 AM | Parent and volunteer tabs both visible |
-| 3 | Check in Sofia and Mateo (search "sof") | Two child tags + one parent tag in console, one code |
-| 4 | Check in Mia Chen / Ethan Chen | Refused: not walking / outside ages 1 to 12 |
-| 5 | Check out, room Preschool, Lopez code | Only Sofia listed; wrong room tells you where the others are |
-| 6 | Check out both children | Code expires after the last child |
+| `dreyes` | `Admin123!` | Admin, approved Volunteer |
+| `mlopez` | `Volunteer123!` | Guardian, approved Volunteer |
+| `ksmith` | `Volunteer123!` | Volunteer, clearance Pending |
 
-New features
+The seed data also includes two families, open services for today, a scheduled future service, and last week's attendance history.
 
-| # | Steps | Expected |
-|---|---|---|
-| 7 | Check in tab, search "zzz", answer Yes | Counter registration opens; after saving, the family is selected, ready to check in |
-| 8 | Same, but leave consent unchecked | Refused: consent required |
-| 9 | Login screen: Claim counter registration, Chen / 416-555-0122 | Grace Chen gets a login; household becomes Active |
-| 10 | Login screen: New parent account, then My family, add a child | Child saved, appears in check-in search |
-| 11 | Room roster, select a child, Undo | Row kept as Cancelled with your name and time |
-| 12 | Check out, "No valid code", family Lopez, ID name `Jorge Lopez` | DO NOT RELEASE, incident recorded |
-| 13 | Same, ID name `Rosa Martinez`, approver `mlopez` while logged in as mlopez | Refused: approver must be an admin (and not yourself) |
-| 14 | Same, approver `dreyes` / `Admin123!` | Released, recorded as override |
-| 15 | Log in as `dreyes`, Services: close Sunday 11 AM while children are in | Refused: children still checked in |
-| 16 | Reports: last week's service, Incidents | Mateo's incident from the seed data |
-| 17 | Log in as `mlopez`, Check-in history | Last week's attendance for Sofia and Mateo |
-| 18 | Volunteers: approve Kevin Smith | ksmith can now start a shift |
-| 19 | Check in a family, then select it and click Reprint tags | Same code, tags marked REPRINT, only children still checked in |
-| 20 | Reprint for a family with no check-in today | Refused: nothing to reprint |
+## Testing
 
-## Known simplifications
+Step-by-step test scenarios covering every feature are in [docs/TESTING.md](docs/TESTING.md).
 
-- Passwords use unsalted SHA-256 for the demo. Production would use bcrypt or Argon2.
-- Database calls run on the Swing event thread. Fine at this scale; a larger app would use `SwingWorker`.
-- One shared JDBC connection (Singleton). A multi-user server would use a connection pool.
+## Project structure
+
+```
+KidsCheckIn/
+├── src/kidscheckin/
+│   ├── model/          Domain classes and enums
+│   ├── dao/            DAO interfaces
+│   │   └── oracle/     Oracle JDBC implementations
+│   ├── db/             DatabaseConnection
+│   ├── service/        Business rules and transactions
+│   ├── controller/     UI event handling
+│   ├── ui/             Swing screens and dialogs
+│   ├── printing/       Tag printing (Strategy)
+│   ├── util/           Password hashing, code generation
+│   ├── AppContext.java Composition root
+│   └── KidsCheckInApp.java
+├── docs/               Diagrams, screenshots, test scenarios
+├── lib/                Oracle JDBC driver
+└── *.sql               Database setup scripts
+```
+
+## Roadmap
+
+- Background screening agency as a second organization, with volunteer screening handled through work requests between the church and the agency
+- Work request queues for volunteer applications and incident reviews
+- Soft delete for children and guardians, and an admin merge for duplicate family registrations
+
+## Known limitations
+
+- Passwords use unsalted SHA-256 for this course demo. A production system would use bcrypt or Argon2.
+- Database calls run on the Swing event thread, which is acceptable at this scale; a larger system would use `SwingWorker`.
+- One shared JDBC connection. A multi-user server would use a connection pool.
