@@ -1,25 +1,33 @@
 package kidscheckin.model.enums;
 
+/** Each role belongs to one organization, which places it in the ecosystem hierarchy. */
 public enum Role {
-    GUARDIAN("Guardian"),
-    VOLUNTEER("Volunteer"),
-    ADMIN("Admin");
+    GUARDIAN("Guardian", OrganizationType.KIDS_MINISTRY),
+    VOLUNTEER("Volunteer", OrganizationType.KIDS_MINISTRY),
+    ADMIN("Admin", OrganizationType.PASTORAL_OFFICE),
+    POLICE_CLERK("Police Clerk", OrganizationType.RECORDS_CHECK_UNIT),
+    POLICE_SUPERVISOR("Police Supervisor", OrganizationType.RECORDS_CHECK_UNIT);
 
     private final String dbValue;
+    private final OrganizationType organizationType;
 
-    Role(String dbValue) {
+    Role(String dbValue, OrganizationType organizationType) {
         this.dbValue = dbValue;
+        this.organizationType = organizationType;
     }
 
-    /** Value stored in the database CHECK constraint. */
     public String getDbValue() {
         return dbValue;
     }
 
+    public OrganizationType getOrganizationType() {
+        return organizationType;
+    }
+
     public static Role fromDb(String value) {
-        for (Role item : values()) {
-            if (item.dbValue.equals(value)) {
-                return item;
+        for (Role r : values()) {
+            if (r.dbValue.equals(value)) {
+                return r;
             }
         }
         throw new IllegalArgumentException("Unknown Role: " + value);
