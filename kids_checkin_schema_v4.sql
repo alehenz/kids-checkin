@@ -1,4 +1,6 @@
--- Church kids check-in system: Oracle DDL with sequences (v3)
+-- Church kids check-in system: Oracle DDL with sequences (v4)
+-- v4: two enterprises (church and police service), organizations, police roles,
+--     and WORK_REQUEST for volunteer onboarding across enterprises.
 -- v3: ATTENDANCE gains cancelled_by / cancelled_at (undo audit trail),
 --     released_to / override_note (no-code override), and the two-person rule.
 -- Target: Oracle 23ai / 26ai (uses DROP ... IF EXISTS so the script can be re-run).
@@ -7,6 +9,7 @@
 ------------------------------------------------------------
 -- 1. Clean up (re-runnable during development)
 ------------------------------------------------------------
+DROP TABLE IF EXISTS WORK_REQUEST CASCADE CONSTRAINTS;
 DROP TABLE IF EXISTS INCIDENT CASCADE CONSTRAINTS;
 DROP TABLE IF EXISTS VOLUNTEER_ATTENDANCE CASCADE CONSTRAINTS;
 DROP TABLE IF EXISTS ATTENDANCE CASCADE CONSTRAINTS;
@@ -20,6 +23,8 @@ DROP TABLE IF EXISTS USER_ACCOUNT CASCADE CONSTRAINTS;
 DROP TABLE IF EXISTS PERSON_ROLE CASCADE CONSTRAINTS;
 DROP TABLE IF EXISTS PERSON CASCADE CONSTRAINTS;
 DROP TABLE IF EXISTS HOUSEHOLD CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS ORGANIZATION CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS ENTERPRISE CASCADE CONSTRAINTS;
 
 DROP SEQUENCE IF EXISTS seq_household;
 DROP SEQUENCE IF EXISTS seq_person;
@@ -31,6 +36,9 @@ DROP SEQUENCE IF EXISTS seq_household_code;
 DROP SEQUENCE IF EXISTS seq_attendance;
 DROP SEQUENCE IF EXISTS seq_vol_attendance;
 DROP SEQUENCE IF EXISTS seq_incident;
+DROP SEQUENCE IF EXISTS seq_enterprise;
+DROP SEQUENCE IF EXISTS seq_organization;
+DROP SEQUENCE IF EXISTS seq_work_request;
 
 ------------------------------------------------------------
 -- 2. Sequences (created before tables, because tables use them as defaults)
@@ -47,10 +55,35 @@ CREATE SEQUENCE seq_household_code START WITH 1 INCREMENT BY 1 NOCACHE;
 CREATE SEQUENCE seq_attendance     START WITH 1 INCREMENT BY 1 NOCACHE;
 CREATE SEQUENCE seq_vol_attendance START WITH 1 INCREMENT BY 1 NOCACHE;
 CREATE SEQUENCE seq_incident       START WITH 1 INCREMENT BY 1 NOCACHE;
+CREATE SEQUENCE seq_enterprise     START WITH 1 INCREMENT BY 1 NOCACHE;
+CREATE SEQUENCE seq_organization   START WITH 1 INCREMENT BY 1 NOCACHE;
+CREATE SEQUENCE seq_work_request   START WITH 1 INCREMENT BY 1 NOCACHE;
 
 ------------------------------------------------------------
 -- 3. Tables
 ------------------------------------------------------------
+-- Ecosystem hierarchy: ENTERPRISE (church, police service) -> ORGANIZATION -> roles.
+CREATE TABLE ENTERPRISE (
+    enterprise_id    NUMBER(10)     DEFAULT seq_enterprise.NEXTVAL NOT NULL,
+    name             VARCHAR2(100)  NOT NULL,
+    enterprise_type  VARCHAR2(20)   NOT NULL,
+    police_org_code  VARCHAR2(20),
+    CONSTRAINT pk_enterprise PRIMARY KEY (enterprise_id),
+    CONSTRAINT ck_enterprise_type CHECK (enterprise_type IN ('Church', 'Police Service')),
+    -- Only a church holds the code its volunteers use when requesting police checks.
+    CONSTRAINT ck_enterprise_code CHECK (police_org_code IS NULL OR enterprise_type = 'Church')
+);
+
+CREATE TABLE ORGANIZATION (
+    org_id           NUMBER(10)     DEFAULT seq_organization.NEXTVAL NOT NULL,
+    enterprise_id    NUMBER(10)     NOT NULL,
+    name             VARCHAR2(100)  NOT NULL,
+    org_type         VARCHAR2(30)   NOT NULL,
+    CONSTRAINT pk_organization PRIMARY KEY (org_id),
+    CONSTRAINT uq_org_type UNIQUE (org_type),
+    CONSTRAINT ck_org_type CHECK (org_type IN ('Kids Ministry', 'Pastoral Office', 'Records Check Unit'))
+);
+
 CREATE TABLE HOUSEHOLD (
     household_id     NUMBER(10)     DEFAULT seq_household.NEXTVAL NOT NULL,
     household_name   VARCHAR2(100)  NOT NULL,
@@ -74,8 +107,9 @@ CREATE TABLE PERSON (
 CREATE TABLE PERSON_ROLE (
     person_id        NUMBER(10)     NOT NULL,
     role             VARCHAR2(20)   NOT NULL,
+    org_id           NUMBER(10)     NOT NULL,
     CONSTRAINT pk_person_role PRIMARY KEY (person_id, role),
-    CONSTRAINT ck_person_role CHECK (role IN ('Guardian', 'Volunteer', 'Admin'))
+    CONSTRAINT ck_person_role CHECK (role IN ('Guardian', 'Volunteer', 'Admin', 'Police Clerk', 'Police Supervisor'))
 );
 
 CREATE TABLE USER_ACCOUNT (
@@ -209,6 +243,46 @@ CREATE TABLE INCIDENT (
     CONSTRAINT pk_incident PRIMARY KEY (incident_id)
 );
 
+-- Single-table inheritance: one row per work request; request_type says which Java
+-- subclass it is, and type-specific columns are NULL for other types.
+CREATE TABLE WORK_REQUEST (
+    request_id         NUMBER(10)     DEFAULT seq_work_request.NEXTVAL NOT NULL,
+    request_type       VARCHAR2(30)   NOT NULL,
+    status             VARCHAR2(20)   NOT NULL,
+    sender_id          NUMBER(10)     NOT NULL,
+    receiver_org_id    NUMBER(10)     NOT NULL,
+    assigned_to        NUMBER(10),
+    subject_id         NUMBER(10)     NOT NULL,
+    related_request_id NUMBER(10),
+    message            VARCHAR2(1000),
+    resolution         VARCHAR2(1000),
+    check_result       VARCHAR2(20),
+    fee_paid           CHAR(1)        DEFAULT 'N' NOT NULL,
+    org_code           VARCHAR2(20),
+    scheduled_at       DATE,
+    interview_outcome  VARCHAR2(20),
+    created_at         DATE           DEFAULT SYSDATE NOT NULL,
+    updated_at         DATE,
+    resolved_at        DATE,
+    CONSTRAINT pk_work_request PRIMARY KEY (request_id),
+    CONSTRAINT ck_wr_type CHECK (request_type IN ('Volunteer Application', 'Police Check', 'Disclosure', 'Interview')),
+    CONSTRAINT ck_wr_status CHECK (status IN ('Submitted', 'Accepted', 'Declined', 'Assigned', 'Completed',
+                                              'Released', 'Disclosed', 'Scheduled', 'Confirmed', 'Cancelled')),
+    CONSTRAINT ck_wr_result CHECK (check_result IS NULL OR check_result IN ('Clear', 'Record found')),
+    CONSTRAINT ck_wr_outcome CHECK (interview_outcome IS NULL OR interview_outcome IN ('Passed', 'Not passed')),
+    CONSTRAINT ck_wr_fee CHECK (fee_paid IN ('Y', 'N')),
+    -- A police check needs the paid fee and the church's organization code.
+    CONSTRAINT ck_wr_police_check CHECK (request_type <> 'Police Check' OR (fee_paid = 'Y' AND org_code IS NOT NULL)),
+    -- A completed or released check must carry a result.
+    CONSTRAINT ck_wr_check_result CHECK (request_type <> 'Police Check'
+                                         OR status NOT IN ('Completed', 'Released') OR check_result IS NOT NULL),
+    -- A disclosure always points to the police check it releases.
+    CONSTRAINT ck_wr_disclosure CHECK (request_type <> 'Disclosure' OR related_request_id IS NOT NULL),
+    CONSTRAINT ck_wr_interview CHECK (request_type <> 'Interview' OR scheduled_at IS NOT NULL),
+    CONSTRAINT ck_wr_interview_done CHECK (request_type <> 'Interview' OR status <> 'Completed'
+                                           OR interview_outcome IS NOT NULL)
+);
+
 ------------------------------------------------------------
 -- 4. Foreign keys
 ------------------------------------------------------------
@@ -217,6 +291,27 @@ ALTER TABLE PERSON ADD CONSTRAINT fk_person_household
 
 ALTER TABLE PERSON_ROLE ADD CONSTRAINT fk_role_person
     FOREIGN KEY (person_id) REFERENCES PERSON (person_id);
+
+ALTER TABLE PERSON_ROLE ADD CONSTRAINT fk_role_org
+    FOREIGN KEY (org_id) REFERENCES ORGANIZATION (org_id);
+
+ALTER TABLE ORGANIZATION ADD CONSTRAINT fk_org_enterprise
+    FOREIGN KEY (enterprise_id) REFERENCES ENTERPRISE (enterprise_id);
+
+ALTER TABLE WORK_REQUEST ADD CONSTRAINT fk_wr_sender
+    FOREIGN KEY (sender_id) REFERENCES PERSON (person_id);
+
+ALTER TABLE WORK_REQUEST ADD CONSTRAINT fk_wr_receiver_org
+    FOREIGN KEY (receiver_org_id) REFERENCES ORGANIZATION (org_id);
+
+ALTER TABLE WORK_REQUEST ADD CONSTRAINT fk_wr_assigned
+    FOREIGN KEY (assigned_to) REFERENCES PERSON (person_id);
+
+ALTER TABLE WORK_REQUEST ADD CONSTRAINT fk_wr_subject
+    FOREIGN KEY (subject_id) REFERENCES PERSON (person_id);
+
+ALTER TABLE WORK_REQUEST ADD CONSTRAINT fk_wr_related
+    FOREIGN KEY (related_request_id) REFERENCES WORK_REQUEST (request_id);
 
 ALTER TABLE USER_ACCOUNT ADD CONSTRAINT fk_account_person
     FOREIGN KEY (person_id) REFERENCES PERSON (person_id);
@@ -288,9 +383,20 @@ ALTER TABLE INCIDENT ADD CONSTRAINT fk_incident_reporter
 -- 5. Indexes
 ------------------------------------------------------------
 CREATE INDEX ix_attendance_code ON ATTENDANCE (code_id);
+CREATE INDEX ix_wr_subject ON WORK_REQUEST (subject_id);
+CREATE INDEX ix_wr_receiver ON WORK_REQUEST (receiver_org_id, status);
 
 ------------------------------------------------------------
--- 6. Seed data: rooms for the four age groups (capacity is a placeholder)
+-- 6. Structural data: the two enterprises and their organizations
+------------------------------------------------------------
+INSERT INTO ENTERPRISE (name, enterprise_type, police_org_code) VALUES ('Grace Community Church', 'Church', 'GCC-4821');
+INSERT INTO ORGANIZATION (enterprise_id, name, org_type) VALUES (seq_enterprise.CURRVAL, 'Kids Ministry', 'Kids Ministry');
+INSERT INTO ORGANIZATION (enterprise_id, name, org_type) VALUES (seq_enterprise.CURRVAL, 'Pastoral Office', 'Pastoral Office');
+INSERT INTO ENTERPRISE (name, enterprise_type) VALUES ('Metro Police Service', 'Police Service');
+INSERT INTO ORGANIZATION (enterprise_id, name, org_type) VALUES (seq_enterprise.CURRVAL, 'Records Check Unit', 'Records Check Unit');
+
+------------------------------------------------------------
+-- 7. Seed data: rooms for the four age groups (capacity is a placeholder)
 ------------------------------------------------------------
 INSERT INTO ROOM (name, capacity, min_age, max_age) VALUES ('Toddlers (1-2)', 15, 1, 2);
 INSERT INTO ROOM (name, capacity, min_age, max_age) VALUES ('Preschool (3-5)', 20, 3, 5);
