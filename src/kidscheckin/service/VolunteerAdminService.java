@@ -8,15 +8,18 @@ import kidscheckin.db.DatabaseConnection;
 import kidscheckin.model.Person;
 import kidscheckin.model.enums.ClearanceStatus;
 import kidscheckin.model.enums.Role;
+import kidscheckin.model.workrequest.OnboardingStatus;
 import kidscheckin.util.PasswordUtil;
 
 /** Admin use cases: Register volunteer, Review volunteer (approve or reject), deactivate. */
 public class VolunteerAdminService {
 
     private final PersonDAO personDAO;
+    private final OnboardingService onboardingService;
 
-    public VolunteerAdminService(PersonDAO personDAO) {
+    public VolunteerAdminService(PersonDAO personDAO, OnboardingService onboardingService) {
         this.personDAO = personDAO;
+        this.onboardingService = onboardingService;
     }
 
     /** New volunteer who is not yet in the system. Starts as Pending. */
@@ -38,6 +41,7 @@ public class VolunteerAdminService {
             personDAO.addRole(personId, Role.VOLUNTEER);
             personDAO.insertVolunteer(personId);
             personDAO.insertAccount(personId, username.trim(), PasswordUtil.hash(password));
+            onboardingService.recordAcceptedApplication(admin, personId);
             db.commit();
         } catch (SQLException | RuntimeException e) {
             db.rollback();
@@ -60,6 +64,7 @@ public class VolunteerAdminService {
             db.beginTransaction();
             personDAO.addRole(person.getPersonId(), Role.VOLUNTEER);
             personDAO.insertVolunteer(person.getPersonId());
+            onboardingService.recordAcceptedApplication(admin, person.getPersonId());
             db.commit();
         } catch (SQLException | RuntimeException e) {
             db.rollback();
@@ -80,7 +85,10 @@ public class VolunteerAdminService {
         return personDAO.findVolunteersByStatus(status);
     }
 
-    /** Review volunteer: approve or reject a Pending volunteer once checks are back. */
+    /**
+     * Review volunteer. Approval requires a disclosed Clear police result and a passed
+     * interview; the check date recorded is the disclosure date.
+     */
     public void review(Person admin, Person volunteer, boolean approve, LocalDate checkDate) {
         AuthService.requireRole(admin, Role.ADMIN, "review volunteers");
         if (volunteer == null || volunteer.getVolunteerProfile() == null) {
@@ -92,14 +100,23 @@ public class VolunteerAdminService {
         if (volunteer.getVolunteerProfile().getStatus() != ClearanceStatus.PENDING) {
             throw new BusinessRuleException("Only Pending volunteers can be reviewed.");
         }
-        if (approve && checkDate == null) {
-            throw new BusinessRuleException("Enter the background check date to approve.");
+        if (approve) {
+            OnboardingStatus status = onboardingService.getStatus(volunteer.getPersonId());
+            // The approval gate: both enterprises must have done their part.
+            if (!status.isDisclosedClear()) {
+                throw new BusinessRuleException("Cannot approve: no Clear police result has been disclosed to the church.");
+            }
+            if (!status.isInterviewPassed()) {
+                throw new BusinessRuleException("Cannot approve: the interview has not been completed as Passed.");
+            }
+            LocalDate disclosedOn = status.getDisclosure().getResolvedAt() != null
+                    ? status.getDisclosure().getResolvedAt().toLocalDate() : LocalDate.now();
+            personDAO.updateVolunteerStatus(volunteer.getPersonId(), ClearanceStatus.APPROVED,
+                    disclosedOn, admin.getPersonId());
+        } else {
+            personDAO.updateVolunteerStatus(volunteer.getPersonId(), ClearanceStatus.REJECTED,
+                    checkDate, admin.getPersonId());
         }
-        if (checkDate != null && checkDate.isAfter(LocalDate.now())) {
-            throw new BusinessRuleException("Background check date cannot be in the future.");
-        }
-        personDAO.updateVolunteerStatus(volunteer.getPersonId(),
-                approve ? ClearanceStatus.APPROVED : ClearanceStatus.REJECTED, checkDate, admin.getPersonId());
     }
 
     public void deactivate(Person admin, Person volunteer) {

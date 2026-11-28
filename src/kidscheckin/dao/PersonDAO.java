@@ -35,6 +35,8 @@ public interface PersonDAO {
 
     List<Person> findVolunteersByStatus(ClearanceStatus status);
 
+    List<Person> findByRole(Role role);
+
     /** Adults whose first or last name starts with the term. */
     List<Person> searchAdults(String term);
 

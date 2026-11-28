@@ -1,6 +1,6 @@
 # Kids Check-In
 
-A Java Swing desktop system that helps a church kids ministry keep children safe from drop-off to pickup. Parents register their families, volunteers check children in and out with matching security codes, and administrators manage volunteers, services, and safety reports.
+A Java Swing platform that helps a church kids ministry keep children safe from drop-off to pickup, and connects the church with the police service that screens its volunteers. Parents register their families, volunteers check children in and out with matching security codes, the pastor manages services and volunteers, and police records staff process the vulnerable sector checks every children's volunteer needs.
 
 Built for INFO 5100 (Application Engineering and Development) at Northeastern University Toronto.
 
@@ -12,17 +12,47 @@ Church kids programs care for children whose parents are in another room, often 
 - **Volunteers see too little or too much.** The adult in the room needs to know about a severe allergy or a sensory need, but a child's medical details should not be printed on a sticker for every passerby to read.
 - **There is no record.** When something happens, nobody can say with certainty who was in the room, who checked the child in, or who released them.
 
-Kids Check-In addresses each of these with matched pickup codes, role-based access to care information, and a complete audit trail of every check-in, checkout, override, and incident.
+- **Volunteer screening runs on paper and email.** Volunteers request a police check, wait about a month, then forward the result file to the pastor. The file passes through the applicant's hands, and nothing tracks where each person is in the process.
+
+Kids Check-In addresses these with matched pickup codes, role-based access to care information, a complete audit trail of every check-in, checkout, override, and incident, and a work-request workflow between the church and the police service in which the police release results directly to the church with the volunteer's consent.
+
+## Enterprises
+
+| Enterprise | Organizations | Why it is essential |
+|---|---|---|
+| **Grace Community Church** | Kids Ministry, Pastoral Office | Runs the program: families, children, services, volunteers, and day-to-day safety |
+| **Metro Police Service** | Records Check Unit | The only party that can verify a volunteer has no record making them unsafe around children. The church cannot screen its own volunteers |
+
+Neither can deliver safe children's ministry alone: the church has the children and the volunteers, the police have the records. The police side simulates the police service's own portal; in production it would be replaced by an integration with that portal.
 
 ## Roles
 
-| Role | What they do |
-|---|---|
-| **Parent / Guardian** | Registers the family and children, keeps care information current, manages who may (or may not) pick up their children, views attendance history |
-| **Volunteer** | Starts a shift for a service, checks children in and out, registers first-time families at the counter, views the room roster, reports incidents |
-| **Admin (Pastor)** | Registers and reviews volunteers, schedules and closes services, approves no-code pickups, runs reports |
+| Role | Enterprise | Type | What they do |
+|---|---|---|---|
+| **Parent / Guardian** | Church | Normal | Registers the family and children, keeps care information current, manages who may (or may not) pick up their children, views attendance history, applies to volunteer |
+| **Volunteer** | Church | Normal | Completes onboarding, starts a shift, checks children in and out, registers first-time families, views the room roster, reports incidents |
+| **Admin (Pastor)** | Church | Admin | Reviews applications, interviews and approves volunteers, schedules services, approves no-code pickups, runs reports, sets the church's police code |
+| **Records Clerk** | Police | Normal | Completes vulnerable sector checks assigned to them |
+| **Records Supervisor** | Police | Admin | Assigns checks to clerks, reviews and releases results, processes disclosures |
 
 One person can hold several roles. A parent who also volunteers sees both sets of screens.
+
+## Work requests
+
+Volunteer onboarding runs entirely on work requests, following the real Ontario process for vulnerable sector checks.
+
+| Work request | From | To | Lifecycle |
+|---|---|---|---|
+| Volunteer application | Applicant (church) | Pastoral Office (church) | Submitted, then Accepted or Declined |
+| Police check | Volunteer (church) | Records Check Unit (**police**) | Submitted, Assigned (supervisor), Completed (clerk), Released to the applicant (supervisor) |
+| Disclosure consent | Volunteer (church) | Records Check Unit (**police**) | Submitted, then Disclosed: the police release the result to the church |
+| Interview | Pastor (church) | Volunteer (church) | Scheduled, Confirmed (volunteer), Completed with an outcome |
+
+**The approval gate.** The pastor can approve a volunteer only when the police have disclosed a Clear result and the interview is recorded as Passed.
+
+**Consent and privacy.** Under Ontario's Police Record Checks Reform Act, the person checked sees the result first and decides whether it is shared. The system keeps that rule, but the church receives the result from the police record itself, never from a file the volunteer uploads, so it cannot be altered. Until disclosure, the church can see that a check is in progress but not its result.
+
+**Police hierarchy.** A supervisor assigns each check to a clerk, and a result is released by someone other than the person who completed it.
 
 ## Key features
 
@@ -41,9 +71,10 @@ One person can hold several roles. A parent who also volunteers sees both sets o
 - Refused pickups are recorded as incidents automatically
 
 **Safety and administration**
+- Volunteer onboarding across both enterprises, tracked step by step for the applicant and the pastor
 - Room roster with a two-adult rule warning
 - Undo a mistaken check-in (the record is kept as Cancelled, with who and when)
-- Volunteer clearance workflow: Pending, Approved, Rejected, Inactive
+- Volunteer clearance: Pending, Approved (only through the gate), Rejected, Inactive
 - A service cannot be closed while any child is still checked in
 - Reports: attendance by room, incidents, no-code overrides, first-time children, volunteers on duty
 
@@ -65,6 +96,8 @@ The application is layered so that each layer has one responsibility and depends
 - **Strategy** (`TagPrinter`) lets the console printer be replaced by a real label printer.
 - **Singleton** (`DatabaseConnection`) manages the single JDBC connection for this desktop app.
 - **Dependency injection** by hand: `AppContext` is the only class that chooses implementations.
+- **Inheritance and polymorphism** in the work request hierarchy: an abstract `WorkRequest` with four subclasses, each defining its own allowed status transitions.
+- **Factory** (`WorkRequestFactory`) builds the right subclass from the `request_type` stored in the database (single-table inheritance).
 
 **Data integrity in the database.** Key safety rules are enforced by Oracle constraints, not only by Java code. For example: one code per family per service, a classroom volunteer must have a room, an override must name an approver who is not the checkout volunteer, and a cancelled check-in must record who cancelled it.
 
@@ -90,7 +123,7 @@ The app expects Oracle on `localhost:1522`, service name `FREEPDB1`. If you are 
 
 Connect as `SYSTEM` to `localhost:1522/FREEPDB1` (SQL Developer or any Oracle client) and run `00_create_user.sql`. Then connect as the new `kidscheckin` user and run, in order:
 
-1. `kids_checkin_schema_v3.sql`
+1. `kids_checkin_schema_v4.sql`
 2. `kids_checkin_seed_data.sql`
 
 ### 3. Configure the connection
@@ -110,9 +143,11 @@ Copy `db.properties.example` to `db.properties` in the project root and enter th
 |---|---|---|
 | `dreyes` | `Admin123!` | Admin, approved Volunteer |
 | `mlopez` | `Volunteer123!` | Guardian, approved Volunteer |
-| `ksmith` | `Volunteer123!` | Volunteer, clearance Pending |
+| `ksmith` | `Volunteer123!` | Volunteer, clearance Pending, police check just submitted |
+| `pclerk` | `Police123!` | Records Clerk, Metro Police Service |
+| `psuper` | `Police123!` | Records Supervisor, Metro Police Service |
 
-The seed data also includes two families, open services for today, a scheduled future service, and last week's attendance history.
+The seed data also includes two families, open services for today, a scheduled future service, last week's attendance history, Maria Lopez's completed onboarding, and Kevin Smith's onboarding in progress, ready to continue in a demo.
 
 ## Testing
 
@@ -124,6 +159,7 @@ Step-by-step test scenarios covering every feature are in [docs/TESTING.md](docs
 KidsCheckIn/
 ├── src/kidscheckin/
 │   ├── model/          Domain classes and enums
+│   │   └── workrequest/  WorkRequest hierarchy, factory, onboarding status
 │   ├── dao/            DAO interfaces
 │   │   └── oracle/     Oracle JDBC implementations
 │   ├── db/             DatabaseConnection
@@ -141,8 +177,6 @@ KidsCheckIn/
 
 ## Roadmap
 
-- Background screening agency as a second organization, with volunteer screening handled through work requests between the church and the agency
-- Work request queues for volunteer applications and incident reviews
 - Soft delete for children and guardians, and an admin merge for duplicate family registrations
 
 ## Known limitations

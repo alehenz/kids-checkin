@@ -1,6 +1,6 @@
 # Test scenarios
 
-Run against a freshly loaded database (`kids_checkin_schema_v3.sql`, then `kids_checkin_seed_data.sql`). Scenarios are ordered so each builds on the previous one. Demo accounts are listed in the README.
+Run against a freshly loaded database (`kids_checkin_schema_v4.sql`, then `kids_checkin_seed_data.sql`). Scenarios are ordered so each builds on the previous one. Demo accounts are listed in the README.
 
 ## Core check-in and checkout
 
@@ -43,4 +43,27 @@ Run against a freshly loaded database (`kids_checkin_schema_v3.sql`, then `kids_
 | 20 | Log in as `dreyes`, Services > close Sunday 11 AM while children are checked in | Refused: children still checked in |
 | 21 | Reports > last week's service > Incidents | Mateo's incident from the seed data |
 | 22 | Log in as `mlopez` > Check-in history | Last week's attendance for Sofia and Mateo |
-| 23 | Log in as `dreyes` > Volunteers > approve Kevin Smith | `ksmith` can now start a shift |
+| 23 | Log in as `dreyes` > Onboarding > select Kevin Smith > Approve | Refused: no Clear result disclosed yet |
+
+## Volunteer onboarding across enterprises (run in order)
+
+| # | Steps | Expected result |
+|---|---|---|
+| 24 | `dreyes` > Onboarding > select Kevin Smith | Police check Submitted, result not visible to the church |
+| 25 | `pclerk` > Records queue > select Kevin's check > Complete check | Refused: only the assigned clerk can complete it |
+| 26 | `psuper` > select the check > Release result | Refused: cannot move from Submitted to Released |
+| 27 | `psuper` > select Priya Nair > Assign to clerk | Status Assigned to Priya Nair |
+| 28 | `pclerk` > Complete check: Clear, with notes | Status Completed |
+| 29 | `dreyes` > Onboarding > Kevin | Still "result not visible to the church" |
+| 30 | `psuper` > Release result to applicant | Status Released |
+| 31 | `ksmith` > Volunteering | Shows "Released to you. Result: Clear" |
+| 32 | `ksmith` > Consent to share result with church | Disclosure request created |
+| 33 | `pclerk` or `psuper` > select the Disclosure > Process disclosure | Status Disclosed |
+| 34 | `dreyes` > Onboarding > Kevin | "Disclosed by police. Result: Clear"; not ready (no interview) |
+| 35 | `dreyes` > Schedule interview for a future date | Interview Scheduled |
+| 36 | `ksmith` > Volunteering > Confirm interview | Interview Confirmed |
+| 37 | `dreyes` > Record interview outcome: Passed | Status shows READY FOR APPROVAL |
+| 38 | `dreyes` > Approve volunteer | Approved; `ksmith` can now start a shift |
+| 39 | Log in as the parent created in scenario 13 > Volunteering > Apply | Application appears in the pastor's queue |
+| 40 | `dreyes` > Onboarding > Accept the application | Applicant gets the Volunteer role, Pending; their police check can start |
+| 41 | `dreyes` > Church settings > change the code | Next police check carries the new code |

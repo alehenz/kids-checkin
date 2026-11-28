@@ -6,12 +6,15 @@ import kidscheckin.controller.CheckOutController;
 import kidscheckin.controller.FamilyController;
 import kidscheckin.controller.IncidentController;
 import kidscheckin.controller.LoginController;
+import kidscheckin.controller.OnboardingController;
+import kidscheckin.controller.PoliceController;
 import kidscheckin.controller.RegistrationController;
 import kidscheckin.controller.RosterController;
 import kidscheckin.controller.ShiftController;
 import kidscheckin.dao.AttendanceDAO;
 import kidscheckin.dao.AuthorizedPickupDAO;
 import kidscheckin.dao.ChildDAO;
+import kidscheckin.dao.EnterpriseDAO;
 import kidscheckin.dao.HouseholdCodeDAO;
 import kidscheckin.dao.HouseholdDAO;
 import kidscheckin.dao.IncidentDAO;
@@ -20,9 +23,11 @@ import kidscheckin.dao.ReportDAO;
 import kidscheckin.dao.RoomDAO;
 import kidscheckin.dao.ServiceDAO;
 import kidscheckin.dao.VolunteerAttendanceDAO;
+import kidscheckin.dao.WorkRequestDAO;
 import kidscheckin.dao.oracle.OracleAttendanceDAO;
 import kidscheckin.dao.oracle.OracleAuthorizedPickupDAO;
 import kidscheckin.dao.oracle.OracleChildDAO;
+import kidscheckin.dao.oracle.OracleEnterpriseDAO;
 import kidscheckin.dao.oracle.OracleHouseholdCodeDAO;
 import kidscheckin.dao.oracle.OracleHouseholdDAO;
 import kidscheckin.dao.oracle.OracleIncidentDAO;
@@ -31,6 +36,7 @@ import kidscheckin.dao.oracle.OracleReportDAO;
 import kidscheckin.dao.oracle.OracleRoomDAO;
 import kidscheckin.dao.oracle.OracleServiceDAO;
 import kidscheckin.dao.oracle.OracleVolunteerAttendanceDAO;
+import kidscheckin.dao.oracle.OracleWorkRequestDAO;
 import kidscheckin.printing.ConsoleTagPrinter;
 import kidscheckin.printing.TagPrinter;
 import kidscheckin.service.AuthService;
@@ -38,6 +44,8 @@ import kidscheckin.service.CheckInService;
 import kidscheckin.service.CheckOutService;
 import kidscheckin.service.FamilyService;
 import kidscheckin.service.IncidentService;
+import kidscheckin.service.OnboardingService;
+import kidscheckin.service.PoliceRecordsService;
 import kidscheckin.service.RegistrationService;
 import kidscheckin.service.ReportService;
 import kidscheckin.service.RosterService;
@@ -63,6 +71,8 @@ public class AppContext {
     private final IncidentController incidentController;
     private final FamilyController familyController;
     private final AdminController adminController;
+    private final OnboardingController onboardingController;
+    private final PoliceController policeController;
 
     public AppContext() {
         // Data access layer
@@ -77,6 +87,8 @@ public class AppContext {
         AuthorizedPickupDAO pickupDAO = new OracleAuthorizedPickupDAO();
         IncidentDAO incidentDAO = new OracleIncidentDAO();
         ReportDAO reportDAO = new OracleReportDAO();
+        EnterpriseDAO enterpriseDAO = new OracleEnterpriseDAO();
+        WorkRequestDAO workRequestDAO = new OracleWorkRequestDAO();
         TagPrinter printer = new ConsoleTagPrinter();
 
         // Service layer (business rules)
@@ -90,7 +102,9 @@ public class AppContext {
                 pickupDAO, incidentService, authService);
         RosterService rosterService = new RosterService(attendanceDAO, volunteerAttendanceDAO, codeDAO);
         FamilyService familyService = new FamilyService(householdDAO, personDAO, childDAO, pickupDAO, reportDAO);
-        VolunteerAdminService volunteerAdminService = new VolunteerAdminService(personDAO);
+        OnboardingService onboardingService = new OnboardingService(workRequestDAO, enterpriseDAO, personDAO);
+        PoliceRecordsService policeRecordsService = new PoliceRecordsService(workRequestDAO, personDAO, onboardingService);
+        VolunteerAdminService volunteerAdminService = new VolunteerAdminService(personDAO, onboardingService);
         ScheduleService scheduleService = new ScheduleService(serviceDAO, attendanceDAO);
         ReportService reportService = new ReportService(reportDAO, serviceDAO);
 
@@ -104,6 +118,8 @@ public class AppContext {
         incidentController = new IncidentController(incidentService, shiftService, session);
         familyController = new FamilyController(familyService, session);
         adminController = new AdminController(volunteerAdminService, scheduleService, reportService, session);
+        onboardingController = new OnboardingController(onboardingService, session);
+        policeController = new PoliceController(policeRecordsService, session);
     }
 
     public Session getSession() { return session; }
@@ -116,4 +132,6 @@ public class AppContext {
     public IncidentController getIncidentController() { return incidentController; }
     public FamilyController getFamilyController() { return familyController; }
     public AdminController getAdminController() { return adminController; }
+    public OnboardingController getOnboardingController() { return onboardingController; }
+    public PoliceController getPoliceController() { return policeController; }
 }

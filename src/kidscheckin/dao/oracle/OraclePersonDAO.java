@@ -98,7 +98,9 @@ public class OraclePersonDAO implements PersonDAO {
     @Override
     public void addRole(int personId, Role role) {
         String check = "SELECT COUNT(*) FROM person_role WHERE person_id = ? AND role = ?";
-        String sql = "INSERT INTO person_role (person_id, role) VALUES (?, ?)";
+        // The role's organization comes from the Role enum, placing the person in the hierarchy.
+        String sql = "INSERT INTO person_role (person_id, role, org_id) "
+                   + "VALUES (?, ?, (SELECT org_id FROM organization WHERE org_type = ?))";
         try (PreparedStatement chk = JdbcUtil.conn().prepareStatement(check)) {
             chk.setInt(1, personId);
             chk.setString(2, role.getDbValue());
@@ -111,6 +113,7 @@ public class OraclePersonDAO implements PersonDAO {
             try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql)) {
                 ps.setInt(1, personId);
                 ps.setString(2, role.getDbValue());
+                ps.setString(3, role.getOrganizationType().getDbValue());
                 ps.executeUpdate();
             }
         } catch (SQLException e) {
@@ -185,6 +188,12 @@ public class OraclePersonDAO implements PersonDAO {
     public List<Person> findVolunteersByStatus(ClearanceStatus status) {
         return findIds("SELECT v.person_id FROM volunteer v JOIN person p ON p.person_id = v.person_id "
                 + "WHERE v.clearance_status = ? ORDER BY p.lname, p.fname", status.getDbValue());
+    }
+
+    @Override
+    public List<Person> findByRole(Role role) {
+        return findIds("SELECT p.person_id FROM person p JOIN person_role r ON r.person_id = p.person_id "
+                + "WHERE r.role = ? ORDER BY p.lname, p.fname", role.getDbValue());
     }
 
     @Override
