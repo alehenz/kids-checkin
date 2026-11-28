@@ -90,6 +90,18 @@ final class Forms {
         return model;
     }
 
+    /** Table rows for a list of work requests (any subclass): polymorphic getSummary(). */
+    static ReportTable workRequests(java.util.List<kidscheckin.model.workrequest.WorkRequest> list) {
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd");
+        ReportTable t = new ReportTable("#", "Type", "Status", "From", "About", "Assigned to", "Created", "Summary");
+        for (kidscheckin.model.workrequest.WorkRequest r : list) {
+            t.addRow(r.getRequestId(), r.getType(), r.getStatus(), r.getSenderName(), r.getSubjectName(),
+                    r.getAssignedName() == null ? "-" : r.getAssignedName(),
+                    r.getCreatedAt() == null ? "" : r.getCreatedAt().format(f), r.getSummary());
+        }
+        return t;
+    }
+
     static JPanel titled(Component comp, String title) {
         JPanel p = new JPanel(new java.awt.BorderLayout());
         p.setBorder(BorderFactory.createTitledBorder(title));

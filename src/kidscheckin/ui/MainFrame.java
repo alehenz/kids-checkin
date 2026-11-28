@@ -42,6 +42,9 @@ public class MainFrame extends JFrame {
             tabs.addTab("Pickup list", new PickupPanel(app.getFamilyController()));
             tabs.addTab("Check-in history", new HistoryPanel(app.getFamilyController()));
         }
+        if (s.hasRole(Role.GUARDIAN) || s.hasRole(Role.VOLUNTEER)) {
+            tabs.addTab("Volunteering", new VolunteeringPanel(app.getOnboardingController()));
+        }
         if (s.hasRole(Role.VOLUNTEER)) {
             tabs.addTab("My shift", new ShiftPanel(app.getShiftController(), this::onShiftStarted));
             gated("Check in child", new CheckInPanel(app.getCheckInController()));
@@ -50,9 +53,15 @@ public class MainFrame extends JFrame {
             gated("Report incident", new IncidentPanel(app.getIncidentController()));
         }
         if (s.hasRole(Role.ADMIN)) {
+            tabs.addTab("Onboarding", new PastorOnboardingPanel(app.getOnboardingController(), app.getAdminController()));
             tabs.addTab("Volunteers", new VolunteersPanel(app.getAdminController()));
             tabs.addTab("Services", new ServicesPanel(app.getAdminController()));
             tabs.addTab("Reports", new ReportsPanel(app.getAdminController()));
+            tabs.addTab("Church settings", new ChurchSettingsPanel(app.getOnboardingController()));
+        }
+        if (s.hasRole(Role.POLICE_CLERK) || s.hasRole(Role.POLICE_SUPERVISOR)) {
+            // Second enterprise: Metro Police Service workspace
+            tabs.addTab("Records queue", new PoliceRecordsPanel(app.getPoliceController()));
         }
         tabs.addChangeListener(e -> {
             Component c = tabs.getSelectedComponent();
@@ -102,7 +111,9 @@ public class MainFrame extends JFrame {
 
     private void refreshStatus() {
         Session s = app.getSession();
-        String text = "Logged in: " + s.getCurrentUser().getFullName() + "  " + s.getCurrentUser().getRoles();
+        boolean police = s.hasRole(Role.POLICE_CLERK) || s.hasRole(Role.POLICE_SUPERVISOR);
+        String text = (police ? "Metro Police Service" : "Grace Community Church") + "   |   "
+                + s.getCurrentUser().getFullName() + "  " + s.getCurrentUser().getRoles();
         if (s.hasShift()) {
             text += "   |   " + s.getCurrentService() + "   |   Duty: " + s.getShift().getDuty();
             if (s.getShiftRoom() != null) {

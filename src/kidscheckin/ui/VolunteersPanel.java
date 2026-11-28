@@ -2,7 +2,6 @@ package kidscheckin.ui;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.time.LocalDate;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
@@ -18,43 +17,22 @@ import kidscheckin.controller.AdminController;
 import kidscheckin.model.Person;
 import kidscheckin.model.enums.ClearanceStatus;
 
-/** Admin use cases: Register volunteer and Review volunteer. */
+/** Admin use cases: Register volunteer, deactivate. Reviewing happens in the Onboarding tab. */
 public class VolunteersPanel extends JPanel implements Refreshable {
 
     private final AdminController controller;
-    private final DefaultListModel<Person> pending = new DefaultListModel<>();
-    private final JList<Person> pendingList = new JList<>(pending);
     private final DefaultListModel<Person> approved = new DefaultListModel<>();
     private final JList<Person> approvedList = new JList<>(approved);
-    private final JTextField checkDate = new JTextField(LocalDate.now().toString(), 10);
 
     public VolunteersPanel(AdminController controller) {
         this.controller = controller;
         setLayout(new BorderLayout());
         setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
         JTabbedPane inner = new JTabbedPane();
-        inner.addTab("Review pending", reviewTab());
         inner.addTab("Approved", approvedTab());
         inner.addTab("Register new volunteer", registerTab());
         inner.addTab("Existing adult becomes volunteer", existingTab());
         add(inner, BorderLayout.CENTER);
-    }
-
-    private JPanel reviewTab() {
-        pendingList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        JPanel p = new JPanel(new BorderLayout(8, 8));
-        p.add(new JScrollPane(pendingList), BorderLayout.CENTER);
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        actions.add(new javax.swing.JLabel("Background check date (YYYY-MM-DD):"));
-        actions.add(checkDate);
-        JButton approve = new JButton("Approve");
-        approve.addActionListener(e -> review(true));
-        JButton reject = new JButton("Reject");
-        reject.addActionListener(e -> review(false));
-        actions.add(approve);
-        actions.add(reject);
-        p.add(actions, BorderLayout.SOUTH);
-        return p;
     }
 
     private JPanel approvedTab() {
@@ -92,8 +70,8 @@ public class VolunteersPanel extends JPanel implements Refreshable {
             try {
                 controller.onRegisterVolunteer(first.getText(), last.getText(), email.getText(), phone.getText(),
                         username.getText(), password.getPassword(), confirm.getPassword());
-                JOptionPane.showMessageDialog(this, "Volunteer registered as Pending. Approve them once "
-                        + "background and onboarding checks are back.");
+                JOptionPane.showMessageDialog(this, "Volunteer registered as Pending. Next they submit their police "
+                        + "check from their Volunteering tab; track progress in Onboarding.");
                 for (JTextField f : new JTextField[] {first, last, email, phone, username, password, confirm}) {
                     f.setText("");
                 }
@@ -146,20 +124,9 @@ public class VolunteersPanel extends JPanel implements Refreshable {
         return p;
     }
 
-    private void review(boolean approve) {
-        try {
-            controller.onReview(pendingList.getSelectedValue(), approve, Forms.date(checkDate.getText(), "Check date"));
-            refresh();
-        } catch (RuntimeException ex) {
-            UiErrors.show(this, ex);
-        }
-    }
-
     @Override
     public void refresh() {
         try {
-            pending.clear();
-            controller.loadVolunteers(ClearanceStatus.PENDING).forEach(pending::addElement);
             approved.clear();
             controller.loadVolunteers(ClearanceStatus.APPROVED).forEach(approved::addElement);
         } catch (RuntimeException ex) {
