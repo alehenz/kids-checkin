@@ -75,6 +75,27 @@ public class MySqlHouseholdCodeDAO implements HouseholdCodeDAO {
         }
     }
 
+    @Override
+    public int countSharedServices(int householdA, int householdB) {
+        try {
+            return JdbcUtil.count("SELECT COUNT(*) FROM household_code a JOIN household_code b "
+                    + "ON a.service_id = b.service_id WHERE a.household_id = ? AND b.household_id = ?",
+                    householdA, householdB);
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not compare household codes", e);
+        }
+    }
+
+    @Override
+    public void moveToHousehold(int fromHouseholdId, int toHouseholdId) {
+        try {
+            JdbcUtil.execute("UPDATE household_code SET household_id = ? WHERE household_id = ?",
+                    toHouseholdId, fromHouseholdId);
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not move household codes", e);
+        }
+    }
+
     private HouseholdCode map(ResultSet rs) throws SQLException {
         return new HouseholdCode(
                 rs.getInt("code_id"),

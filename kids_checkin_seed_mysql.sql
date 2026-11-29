@@ -66,6 +66,15 @@ INSERT INTO child (household_id, fname, lname, dob, is_walking, consent_given, e
 INSERT INTO child (household_id, fname, lname, dob, consent_given, entered_by)
     VALUES (@chen, 'Ethan', 'Chen', CURDATE() - INTERVAL 160 MONTH, 'Y', @gchen);
 
+-- A DUPLICATE of the Chen family, registered at the counter with a mistyped phone number.
+-- Used to demo Merge families and permanent delete of records with no history.
+INSERT INTO household (household_name, status) VALUES ('Chen', 'Pending');
+SET @chen_dup = LAST_INSERT_ID();
+INSERT INTO person (household_id, fname, lname, phone) VALUES (@chen_dup, 'Grace', 'Chen', '416-555-0132');
+INSERT INTO person_role (person_id, role, org_id) VALUES (LAST_INSERT_ID(), 'Guardian', @kids);
+INSERT INTO child (household_id, fname, lname, dob, is_walking, consent_given, entered_by)
+    VALUES (@chen_dup, 'Leo', 'Chen', CURDATE() - INTERVAL 28 MONTH, 'Y', 'Y', @dreyes);
+
 -- Volunteer with pending clearance
 INSERT INTO person (fname, lname, email, phone) VALUES ('Kevin', 'Smith', 'ksmith@mail.test', '416-555-0133');
 SET @ksmith = LAST_INSERT_ID();

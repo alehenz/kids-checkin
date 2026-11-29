@@ -15,4 +15,9 @@ public interface HouseholdCodeDAO {
     HouseholdCode insert(int householdId, int serviceId, String code);
 
     void updateStatus(int codeId, CodeStatus status);
+
+    /** Services where BOTH households have a code; a merge must not combine them. */
+    int countSharedServices(int householdA, int householdB);
+
+    void moveToHousehold(int fromHouseholdId, int toHouseholdId);
 }

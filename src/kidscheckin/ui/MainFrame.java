@@ -55,6 +55,7 @@ public class MainFrame extends JFrame {
         if (s.hasRole(Role.ADMIN)) {
             tabs.addTab("Onboarding", new PastorOnboardingPanel(app.getOnboardingController(), app.getAdminController()));
             tabs.addTab("Volunteers", new VolunteersPanel(app.getAdminController()));
+            tabs.addTab("Family records", new FamilyRecordsPanel(app.getFamilyAdminController()));
             tabs.addTab("Services", new ServicesPanel(app.getAdminController()));
             tabs.addTab("Reports", new ReportsPanel(app.getAdminController()));
             tabs.addTab("Church settings", new ChurchSettingsPanel(app.getOnboardingController()));

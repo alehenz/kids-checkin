@@ -56,8 +56,17 @@ public class Person {
     public VolunteerProfile getVolunteerProfile() { return volunteerProfile; }
     public void setVolunteerProfile(VolunteerProfile profile) { this.volunteerProfile = profile; }
 
+    // Soft delete: an inactive record is hidden from check-in and search, but its history is kept.
+    private boolean active = true;
+    private String deactivationReason;
+
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
+    public String getDeactivationReason() { return deactivationReason; }
+    public void setDeactivationReason(String reason) { this.deactivationReason = reason; }
+
     @Override
     public String toString() {
-        return getFullName();
+        return active ? getFullName() : getFullName() + " (inactive)";
     }
 }

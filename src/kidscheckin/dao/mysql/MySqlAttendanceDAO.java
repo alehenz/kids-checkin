@@ -23,7 +23,8 @@ public class MySqlAttendanceDAO implements AttendanceDAO {
           + "a.override_flag, a.override_approver_id, a.room_override_reason, "
           + "a.released_to, a.override_note, a.cancelled_by, a.cancelled_at, "
           + "c.household_id, c.fname, c.lname, c.dob, c.school, c.is_walking, "
-          + "c.allergies, c.disability, c.care_notes, c.consent_given, r.name AS room_name "
+          + "c.allergies, c.disability, c.care_notes, c.consent_given, c.is_active, c.deactivation_reason, "
+          + "r.name AS room_name "
           + "FROM attendance a "
           + "JOIN child c ON c.child_id = a.child_id "
           + "JOIN room r ON r.room_id = a.room_id ";

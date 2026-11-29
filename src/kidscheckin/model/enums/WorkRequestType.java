@@ -4,7 +4,8 @@ public enum WorkRequestType {
     VOLUNTEER_APPLICATION("Volunteer Application"),
     POLICE_CHECK("Police Check"),
     DISCLOSURE("Disclosure"),
-    INTERVIEW("Interview");
+    INTERVIEW("Interview"),
+    REMOVAL_REQUEST("Removal Request");
 
     private final String dbValue;
 

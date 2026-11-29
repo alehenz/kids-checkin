@@ -28,6 +28,9 @@ public class AuthService {
 
     public Person login(String username, String password) {
         Person person = authenticate(username, password);
+        if (!person.isActive()) {
+            throw new BusinessRuleException("This account has been deactivated. Contact the church office.");
+        }
         if (person.getRoles().isEmpty()) {
             throw new BusinessRuleException("This account has no role assigned. Contact the church office.");
         }

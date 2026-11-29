@@ -30,8 +30,12 @@ public class Household {
         children.addAll(list);
     }
 
+    public boolean isActive() {
+        return status == HouseholdStatus.ACTIVE || status == HouseholdStatus.PENDING;
+    }
+
     @Override
     public String toString() {
-        return name;
+        return status == HouseholdStatus.ACTIVE ? name : name + " (" + status + ")";
     }
 }

@@ -29,9 +29,9 @@ Neither can deliver safe children's ministry alone: the church has the children 
 
 | Role | Enterprise | Type | What they do |
 |---|---|---|---|
-| **Parent / Guardian** | Church | Normal | Registers the family and children, keeps care information current, manages who may (or may not) pick up their children, views attendance history, applies to volunteer |
+| **Parent / Guardian** | Church | Normal | Registers the family and children, keeps care information current, manages who may (or may not) pick up their children, views attendance history, applies to volunteer, asks the pastor to remove a child or guardian |
 | **Volunteer** | Church | Normal | Completes onboarding, starts a shift, checks children in and out, registers first-time families, views the room roster, reports incidents |
-| **Admin (Pastor)** | Church | Admin | Reviews applications, interviews and approves volunteers, schedules services, approves no-code pickups, runs reports, sets the church's police code |
+| **Admin (Pastor)** | Church | Admin | Reviews applications, interviews and approves volunteers, schedules services, approves no-code pickups, manages family records (deactivate, delete, merge), runs reports, sets the church's police code |
 | **Records Clerk** | Police | Normal | Completes vulnerable sector checks assigned to them |
 | **Records Supervisor** | Police | Admin | Assigns checks to clerks, reviews and releases results, processes disclosures |
 
@@ -47,10 +47,13 @@ Volunteer onboarding runs entirely on work requests, following the real Ontario 
 | Police check | Volunteer (church) | Records Check Unit (**police**) | Submitted, Assigned (supervisor), Completed (clerk), Released to the applicant (supervisor) |
 | Disclosure consent | Volunteer (church) | Records Check Unit (**police**) | Submitted, then Disclosed: the police release the result to the church |
 | Interview | Pastor (church) | Volunteer (church) | Scheduled, Confirmed (volunteer), Completed with an outcome |
+| Removal request | Guardian (church) | Pastoral Office (church) | Submitted, then Accepted (the record is deactivated) or Declined |
 
 **The approval gate.** The pastor can approve a volunteer only when the police have disclosed a Clear result and the interview is recorded as Passed.
 
 **Consent and privacy.** Under Ontario's Police Record Checks Reform Act, the person checked sees the result first and decides whether it is shared. The system keeps that rule, but the church receives the result from the police record itself, never from a file the volunteer uploads, so it cannot be altered. Until disclosure, the church can see that a check is in progress but not its result.
+
+**Removing records.** Parents cannot delete anything. They send a removal request, and only the pastor acts on it. Accepted removals are soft deletes: the child or guardian is deactivated and hidden from search, check-in, login, and pickup, but their attendance history stays intact.
 
 **Police hierarchy.** A supervisor assigns each check to a clerk, and a result is released by someone other than the person who completed it.
 
@@ -78,6 +81,12 @@ Volunteer onboarding runs entirely on work requests, following the real Ontario 
 - A service cannot be closed while any child is still checked in
 - Reports: attendance by room, incidents, no-code overrides, first-time children, volunteers on duty
 
+**Family records (pastor)**
+- Deactivate and reactivate children and guardians, always with a recorded reason, who, and when
+- Permanent delete only for records with no history (for example a duplicate entered by mistake)
+- A family must keep at least one active guardian while it has active children
+- Merge duplicate families: children, guardians, pickup list and codes move to the kept family, and the duplicate is marked Merged rather than deleted
+
 ## Architecture
 
 The application is layered so that each layer has one responsibility and depends only on the layer below it through interfaces.
@@ -100,6 +109,19 @@ The application is layered so that each layer has one responsibility and depends
 - **Factory** (`WorkRequestFactory`) builds the right subclass from the `request_type` stored in the database (single-table inheritance).
 
 **Data integrity in the database.** Key safety rules are enforced by MySQL CHECK and foreign key constraints, not only by Java code. For example: one code per family per service, a classroom volunteer must have a room, an override must name an approver who is not the checkout volunteer, and a cancelled check-in must record who cancelled it.
+
+## CRUD coverage
+
+| Entity | Create | Read | Update | Delete |
+|---|---|---|---|---|
+| Family (household) | Parent registration, counter registration | Search, My family | Family details, merge | Marked Merged (soft) |
+| Child | Register child, counter registration | Check-in search, rosters, reports | Update child, deactivate/reactivate | Permanent delete (no history) |
+| Guardian | Registration, add guardian | My family, Family records | Deactivate/reactivate, claim login | Permanent delete (no history) |
+| Authorized pickup | Pickup list | Pickup list, override check | | Remove from list |
+| Service | Schedule | Services, reports | Open, close | |
+| Attendance | Check in | Roster, history, reports | Check out, override, undo (Cancelled) | |
+| Work request | Apply, police check, consent, interview, removal | Queues, onboarding status | Every lifecycle step | Cancelled status |
+| Incident | Report incident, refused pickups | Reports | | |
 
 ## Tech stack
 
@@ -184,10 +206,6 @@ KidsCheckIn/
 ├── lib/                MySQL Connector/J driver
 └── *.sql               Database setup scripts
 ```
-
-## Roadmap
-
-- Soft delete for children and guardians, and an admin merge for duplicate family registrations
 
 ## Known limitations
 

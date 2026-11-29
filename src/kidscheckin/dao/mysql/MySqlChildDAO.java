@@ -15,11 +15,21 @@ public class MySqlChildDAO implements ChildDAO {
 
     private static final String COLUMNS =
             "child_id, household_id, fname, lname, dob, school, is_walking, "
-          + "allergies, disability, care_notes, consent_given";
+          + "allergies, disability, care_notes, consent_given, is_active, deactivation_reason";
 
     @Override
     public List<Child> findByHousehold(int householdId) {
-        String sql = "SELECT " + COLUMNS + " FROM child WHERE household_id = ? ORDER BY dob";
+        return listByHousehold("SELECT " + COLUMNS + " FROM child WHERE household_id = ? AND is_active = 'Y' ORDER BY dob",
+                householdId);
+    }
+
+    @Override
+    public List<Child> findAllByHousehold(int householdId) {
+        return listByHousehold("SELECT " + COLUMNS + " FROM child WHERE household_id = ? ORDER BY is_active DESC, dob",
+                householdId);
+    }
+
+    private List<Child> listByHousehold(String sql, int householdId) {
         List<Child> result = new ArrayList<>();
         try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql)) {
             ps.setInt(1, householdId);
@@ -94,8 +104,71 @@ public class MySqlChildDAO implements ChildDAO {
         }
     }
 
+    @Override
+    public void deactivate(int childId, int deactivatedBy, String reason) {
+        String sql = "UPDATE child SET is_active = 'N', deactivated_by = ?, deactivated_at = NOW(), "
+                   + "deactivation_reason = ? WHERE child_id = ?";
+        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql)) {
+            ps.setInt(1, deactivatedBy);
+            ps.setString(2, reason);
+            ps.setInt(3, childId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not deactivate child", e);
+        }
+    }
+
+    @Override
+    public void reactivate(int childId) {
+        try {
+            JdbcUtil.execute("UPDATE child SET is_active = 'Y', deactivated_by = NULL, deactivated_at = NULL, "
+                    + "deactivation_reason = NULL WHERE child_id = ?", childId);
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not reactivate child", e);
+        }
+    }
+
+    @Override
+    public void delete(int childId) {
+        try {
+            JdbcUtil.execute("DELETE FROM child WHERE child_id = ?", childId);
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not delete child", e);
+        }
+    }
+
+    @Override
+    public int countHistory(int childId) {
+        try {
+            return JdbcUtil.count("SELECT (SELECT COUNT(*) FROM attendance WHERE child_id = ?) "
+                    + "+ (SELECT COUNT(*) FROM incident WHERE child_id = ?) "
+                    + "+ (SELECT COUNT(*) FROM work_request WHERE target_child_id = ?)", childId, childId, childId);
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not check child history", e);
+        }
+    }
+
+    @Override
+    public boolean isCheckedIn(int childId) {
+        try {
+            return JdbcUtil.count("SELECT COUNT(*) FROM attendance WHERE child_id = ? AND status = 'Checked In'",
+                    childId) > 0;
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not check attendance", e);
+        }
+    }
+
+    @Override
+    public void moveToHousehold(int fromHouseholdId, int toHouseholdId) {
+        try {
+            JdbcUtil.execute("UPDATE child SET household_id = ? WHERE household_id = ?", toHouseholdId, fromHouseholdId);
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not move children", e);
+        }
+    }
+
     static Child map(ResultSet rs) throws SQLException {
-        return new Child(
+        Child child = new Child(
                 rs.getInt("child_id"),
                 rs.getInt("household_id"),
                 rs.getString("fname"),
@@ -107,5 +180,8 @@ public class MySqlChildDAO implements ChildDAO {
                 rs.getString("disability"),
                 rs.getString("care_notes"),
                 JdbcUtil.yes(rs.getString("consent_given")));
+        child.setActive(JdbcUtil.yes(rs.getString("is_active")));
+        child.setDeactivationReason(rs.getString("deactivation_reason"));
+        return child;
     }
 }

@@ -57,6 +57,16 @@ public class MySqlAuthorizedPickupDAO implements AuthorizedPickupDAO {
     }
 
     @Override
+    public void moveToHousehold(int fromHouseholdId, int toHouseholdId) {
+        try {
+            JdbcUtil.execute("UPDATE authorized_pickup SET household_id = ? WHERE household_id = ?",
+                    toHouseholdId, fromHouseholdId);
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not move pickup list", e);
+        }
+    }
+
+    @Override
     public void delete(int pickupId, int householdId) {
         // household_id in the WHERE clause stops one family deleting another family's entry.
         String sql = "DELETE FROM authorized_pickup WHERE pickup_id = ? AND household_id = ?";

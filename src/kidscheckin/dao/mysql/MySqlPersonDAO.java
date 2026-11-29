@@ -20,7 +20,7 @@ public class MySqlPersonDAO implements PersonDAO {
 
     @Override
     public Person findById(int personId) {
-        String sql = "SELECT person_id, household_id, fname, lname, dob, email, phone "
+        String sql = "SELECT person_id, household_id, fname, lname, dob, email, phone, is_active, deactivation_reason "
                    + "FROM person WHERE person_id = ?";
         try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql)) {
             ps.setInt(1, personId);
@@ -36,6 +36,8 @@ public class MySqlPersonDAO implements PersonDAO {
                         JdbcUtil.toLocalDate(rs.getTimestamp("dob")),
                         rs.getString("email"),
                         rs.getString("phone"));
+                p.setActive(JdbcUtil.yes(rs.getString("is_active")));
+                p.setDeactivationReason(rs.getString("deactivation_reason"));
                 loadRoles(p);
                 loadVolunteerProfile(p);
                 return p;
@@ -206,8 +208,77 @@ public class MySqlPersonDAO implements PersonDAO {
 
     @Override
     public List<Person> findByHousehold(int householdId) {
-        return findIds("SELECT person_id FROM person WHERE household_id = ? ORDER BY person_id",
+        return findIds("SELECT person_id FROM person WHERE household_id = ? AND is_active = 'Y' ORDER BY person_id",
                 String.valueOf(householdId));
+    }
+
+    @Override
+    public List<Person> findAllByHousehold(int householdId) {
+        return findIds("SELECT person_id FROM person WHERE household_id = ? ORDER BY is_active DESC, person_id",
+                String.valueOf(householdId));
+    }
+
+    @Override
+    public void deactivate(int personId, int deactivatedBy, String reason) {
+        String sql = "UPDATE person SET is_active = 'N', deactivated_by = ?, deactivated_at = NOW(), "
+                   + "deactivation_reason = ? WHERE person_id = ?";
+        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql)) {
+            ps.setInt(1, deactivatedBy);
+            ps.setString(2, reason);
+            ps.setInt(3, personId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not deactivate person", e);
+        }
+    }
+
+    @Override
+    public void reactivate(int personId) {
+        try {
+            JdbcUtil.execute("UPDATE person SET is_active = 'Y', deactivated_by = NULL, deactivated_at = NULL, "
+                    + "deactivation_reason = NULL WHERE person_id = ?", personId);
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not reactivate person", e);
+        }
+    }
+
+    @Override
+    public void delete(int personId) {
+        try {
+            JdbcUtil.execute("DELETE FROM person_role WHERE person_id = ?", personId);
+            JdbcUtil.execute("DELETE FROM user_account WHERE person_id = ?", personId);
+            JdbcUtil.execute("DELETE FROM person WHERE person_id = ?", personId);
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not delete person", e);
+        }
+    }
+
+    @Override
+    public int countHistory(int personId) {
+        try {
+            return JdbcUtil.count("SELECT (SELECT COUNT(*) FROM child WHERE entered_by = ?) "
+                    + "+ (SELECT COUNT(*) FROM volunteer WHERE person_id = ? OR reviewed_by = ?) "
+                    + "+ (SELECT COUNT(*) FROM attendance WHERE checkin_volunteer_id = ? OR checkout_volunteer_id = ? "
+                    + "   OR override_approver_id = ? OR cancelled_by = ?) "
+                    + "+ (SELECT COUNT(*) FROM incident WHERE reported_by = ?) "
+                    + "+ (SELECT COUNT(*) FROM work_request WHERE sender_id = ? OR subject_id = ? OR assigned_to = ? "
+                    + "   OR target_person_id = ?) "
+                    + "+ (SELECT COUNT(*) FROM person WHERE deactivated_by = ?) "
+                    + "+ (SELECT COUNT(*) FROM child WHERE deactivated_by = ?)",
+                    personId, personId, personId, personId, personId, personId, personId, personId,
+                    personId, personId, personId, personId, personId, personId);
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not check person history", e);
+        }
+    }
+
+    @Override
+    public void moveToHousehold(int fromHouseholdId, int toHouseholdId) {
+        try {
+            JdbcUtil.execute("UPDATE person SET household_id = ? WHERE household_id = ?", toHouseholdId, fromHouseholdId);
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not move guardians", e);
+        }
     }
 
     @Override

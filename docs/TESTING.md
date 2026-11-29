@@ -67,3 +67,19 @@ Run against a freshly loaded database (`kids_checkin_schema_mysql.sql`, then `ki
 | 39 | Log in as the parent created in scenario 13 > Volunteering > Apply | Application appears in the pastor's queue |
 | 40 | `dreyes` > Onboarding > Accept the application | Applicant gets the Volunteer role, Pending; their police check can start |
 | 41 | `dreyes` > Church settings > change the code | Next police check carries the new code |
+
+## Family records and removal (pastor only)
+
+| # | Steps | Expected result |
+|---|---|---|
+| 42 | `mlopez` > My family > select Sofia > Ask pastor to remove | Request sent; Sofia still visible to the parent |
+| 43 | `dreyes` > Family records | The request appears in the queue |
+| 44 | Accept it | Sofia shows "(inactive)" in Family records; she no longer appears in check-in search or on My family |
+| 45 | Search "chen" in Family records | Two Chen families: Active and Pending (the duplicate) |
+| 46 | Select the Pending Chen > Merge selected family into... > the Active Chen | Duplicate marked Merged; its Leo and Grace now listed in the Active family |
+| 47 | Select the duplicate Leo (no history) > Delete permanently | Deleted |
+| 48 | Select Mateo Lopez > Delete permanently | Refused: has history; deactivate instead |
+| 49 | Select Grace Chen (the original) > Deactivate | Refused: only active guardian of active children |
+| 50 | Select the duplicate Grace Chen > Delete permanently | Deleted |
+| 51 | Deactivate Carlos Lopez, then try the override flow with ID name "Carlos Lopez" | Not authorized: inactive guardians cannot pick up |
+| 52 | Reactivate Sofia | She is back in check-in search |
