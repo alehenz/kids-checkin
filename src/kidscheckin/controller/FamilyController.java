@@ -42,4 +42,6 @@ public class FamilyController {
 
     public void onRemovePickup(AuthorizedPickup pickup) { familyService.removePickup(me(), pickup); }
     public ReportTable loadHistory() { return familyService.getHistory(me()); }
+    public void onRequestChildRemoval(Child child, String reason) { familyService.requestRemoval(me(), child, null, reason); }
+    public void onRequestGuardianRemoval(Person guardian, String reason) { familyService.requestRemoval(me(), null, guardian, reason); }
 }

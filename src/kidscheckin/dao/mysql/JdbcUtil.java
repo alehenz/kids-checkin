@@ -41,6 +41,29 @@ final class JdbcUtil {
         }
     }
 
+    /** Runs an UPDATE/DELETE with integer parameters and returns the affected row count. */
+    static int execute(String sql, int... params) throws SQLException {
+        try (PreparedStatement ps = conn().prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) {
+                ps.setInt(i + 1, params[i]);
+            }
+            return ps.executeUpdate();
+        }
+    }
+
+    /** Runs a COUNT(*) query with integer parameters. */
+    static int count(String sql, int... params) throws SQLException {
+        try (PreparedStatement ps = conn().prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) {
+                ps.setInt(i + 1, params[i]);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getInt(1);
+            }
+        }
+    }
+
     static boolean yes(String flag) {
         return "Y".equals(flag);
     }

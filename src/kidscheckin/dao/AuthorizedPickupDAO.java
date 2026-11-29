@@ -11,4 +11,6 @@ public interface AuthorizedPickupDAO {
     int insert(AuthorizedPickup pickup);
 
     void delete(int pickupId, int householdId);
+
+    void moveToHousehold(int fromHouseholdId, int toHouseholdId);
 }

@@ -40,7 +40,23 @@ public interface PersonDAO {
     /** Adults whose first or last name starts with the term. */
     List<Person> searchAdults(String term);
 
+    /** ACTIVE people in a household: who can log in, be contacted, and pick up. */
     List<Person> findByHousehold(int householdId);
+
+    /** Everyone in a household, including deactivated people (pastor view). */
+    List<Person> findAllByHousehold(int householdId);
+
+    void deactivate(int personId, int deactivatedBy, String reason);
+
+    void reactivate(int personId);
+
+    /** Permanent delete of a person with no history (roles and login are removed too). */
+    void delete(int personId);
+
+    /** References that make a permanent delete impossible (children entered, attendance, requests...). */
+    int countHistory(int personId);
+
+    void moveToHousehold(int fromHouseholdId, int toHouseholdId);
 
     /** A guardian registered at the counter who has no login yet, matched by last name and phone. */
     Person findUnclaimedGuardian(String lastName, String phone);

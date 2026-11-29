@@ -2,7 +2,9 @@ package kidscheckin.model.enums;
 
 public enum HouseholdStatus {
     ACTIVE("Active"),
-    PENDING("Pending");
+    PENDING("Pending"),
+    INACTIVE("Inactive"),
+    MERGED("Merged");
 
     private final String dbValue;
 

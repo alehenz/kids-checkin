@@ -1,4 +1,6 @@
--- Kids Check-In: MySQL 8 schema (v5, migrated from Oracle v4)
+-- Kids Check-In: MySQL 8 schema (v6)
+-- v5: migrated from Oracle. v6: soft delete (deactivation with audit), family merge,
+--     and the Removal Request work request.
 -- Run as the kidscheckin user against the kidscheckin database (see README).
 -- Table names are lowercase: MySQL on Linux (Docker) treats table names as case-sensitive.
 -- Safety rules are CHECK constraints (enforced by MySQL 8.0.16 and later).
@@ -42,8 +44,12 @@ CREATE TABLE household (
     household_name   VARCHAR(100)   NOT NULL,
     address          VARCHAR(200),
     status           VARCHAR(20)    NOT NULL DEFAULT 'Active',
+    merged_into      INT,
     CONSTRAINT pk_household PRIMARY KEY (household_id),
-    CONSTRAINT ck_household_status CHECK (status IN ('Active', 'Pending'))
+    CONSTRAINT ck_household_status CHECK (status IN ('Active', 'Pending', 'Inactive', 'Merged')),
+    -- A merged duplicate must point to the family it was merged into.
+    CONSTRAINT ck_household_merged CHECK (status <> 'Merged' OR merged_into IS NOT NULL),
+    CONSTRAINT fk_household_merged FOREIGN KEY (merged_into) REFERENCES household (household_id)
 );
 
 CREATE TABLE person (
@@ -54,8 +60,16 @@ CREATE TABLE person (
     dob              DATE,
     email            VARCHAR(100),
     phone            VARCHAR(20)    NOT NULL,
+    is_active        CHAR(1)        NOT NULL DEFAULT 'Y',
+    deactivated_by   INT,
+    deactivated_at   DATETIME,
+    deactivation_reason VARCHAR(300),
     CONSTRAINT pk_person PRIMARY KEY (person_id),
-    CONSTRAINT fk_person_household FOREIGN KEY (household_id) REFERENCES household (household_id)
+    CONSTRAINT ck_person_active CHECK (is_active IN ('Y', 'N')),
+    -- Soft delete is never anonymous.
+    CONSTRAINT ck_person_deactivation CHECK (is_active = 'Y' OR (deactivated_by IS NOT NULL AND deactivated_at IS NOT NULL)),
+    CONSTRAINT fk_person_household FOREIGN KEY (household_id) REFERENCES household (household_id),
+    CONSTRAINT fk_person_deactivated_by FOREIGN KEY (deactivated_by) REFERENCES person (person_id)
 );
 
 CREATE TABLE person_role (
@@ -101,7 +115,14 @@ CREATE TABLE child (
     care_notes       VARCHAR(1000),
     consent_given    CHAR(1)        NOT NULL DEFAULT 'N',
     entered_by       INT            NOT NULL,
+    is_active        CHAR(1)        NOT NULL DEFAULT 'Y',
+    deactivated_by   INT,
+    deactivated_at   DATETIME,
+    deactivation_reason VARCHAR(300),
     CONSTRAINT pk_child PRIMARY KEY (child_id),
+    CONSTRAINT ck_child_active CHECK (is_active IN ('Y', 'N')),
+    CONSTRAINT ck_child_deactivation CHECK (is_active = 'Y' OR (deactivated_by IS NOT NULL AND deactivated_at IS NOT NULL)),
+    CONSTRAINT fk_child_deactivated_by FOREIGN KEY (deactivated_by) REFERENCES person (person_id),
     CONSTRAINT ck_child_walking CHECK (is_walking IN ('Y', 'N')),
     CONSTRAINT ck_child_consent CHECK (consent_given IN ('Y', 'N')),
     CONSTRAINT fk_child_household FOREIGN KEY (household_id) REFERENCES household (household_id),
@@ -247,8 +268,14 @@ CREATE TABLE work_request (
     created_at         DATETIME       NOT NULL,
     updated_at         DATETIME,
     resolved_at        DATETIME,
+    target_child_id    INT,
+    target_person_id   INT,
     CONSTRAINT pk_work_request PRIMARY KEY (request_id),
-    CONSTRAINT ck_wr_type CHECK (request_type IN ('Volunteer Application', 'Police Check', 'Disclosure', 'Interview')),
+    CONSTRAINT ck_wr_type CHECK (request_type IN ('Volunteer Application', 'Police Check', 'Disclosure', 'Interview',
+                                                  'Removal Request')),
+    -- A removal request names exactly one target: a child or a guardian.
+    CONSTRAINT ck_wr_removal CHECK (request_type <> 'Removal Request'
+                                    OR ((target_child_id IS NULL) <> (target_person_id IS NULL))),
     CONSTRAINT ck_wr_status CHECK (status IN ('Submitted', 'Accepted', 'Declined', 'Assigned', 'Completed',
                                               'Released', 'Disclosed', 'Scheduled', 'Confirmed', 'Cancelled')),
     CONSTRAINT ck_wr_result CHECK (check_result IS NULL OR check_result IN ('Clear', 'Record found')),
@@ -268,7 +295,9 @@ CREATE TABLE work_request (
     CONSTRAINT fk_wr_receiver_org FOREIGN KEY (receiver_org_id) REFERENCES organization (org_id),
     CONSTRAINT fk_wr_assigned FOREIGN KEY (assigned_to) REFERENCES person (person_id),
     CONSTRAINT fk_wr_subject FOREIGN KEY (subject_id) REFERENCES person (person_id),
-    CONSTRAINT fk_wr_related FOREIGN KEY (related_request_id) REFERENCES work_request (request_id)
+    CONSTRAINT fk_wr_related FOREIGN KEY (related_request_id) REFERENCES work_request (request_id),
+    CONSTRAINT fk_wr_target_child FOREIGN KEY (target_child_id) REFERENCES child (child_id),
+    CONSTRAINT fk_wr_target_person FOREIGN KEY (target_person_id) REFERENCES person (person_id)
 );
 
 CREATE INDEX ix_wr_receiver ON work_request (receiver_org_id, status);

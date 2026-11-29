@@ -3,6 +3,7 @@ package kidscheckin;
 import kidscheckin.controller.AdminController;
 import kidscheckin.controller.CheckInController;
 import kidscheckin.controller.CheckOutController;
+import kidscheckin.controller.FamilyAdminController;
 import kidscheckin.controller.FamilyController;
 import kidscheckin.controller.IncidentController;
 import kidscheckin.controller.LoginController;
@@ -42,6 +43,7 @@ import kidscheckin.printing.TagPrinter;
 import kidscheckin.service.AuthService;
 import kidscheckin.service.CheckInService;
 import kidscheckin.service.CheckOutService;
+import kidscheckin.service.FamilyAdminService;
 import kidscheckin.service.FamilyService;
 import kidscheckin.service.IncidentService;
 import kidscheckin.service.OnboardingService;
@@ -73,6 +75,7 @@ public class AppContext {
     private final AdminController adminController;
     private final OnboardingController onboardingController;
     private final PoliceController policeController;
+    private final FamilyAdminController familyAdminController;
 
     public AppContext() {
         // Data access layer
@@ -101,10 +104,13 @@ public class AppContext {
         CheckOutService checkOutService = new CheckOutService(codeDAO, attendanceDAO, personDAO,
                 pickupDAO, incidentService, authService);
         RosterService rosterService = new RosterService(attendanceDAO, volunteerAttendanceDAO, codeDAO);
-        FamilyService familyService = new FamilyService(householdDAO, personDAO, childDAO, pickupDAO, reportDAO);
+        FamilyService familyService = new FamilyService(householdDAO, personDAO, childDAO, pickupDAO, reportDAO,
+                workRequestDAO, enterpriseDAO);
         OnboardingService onboardingService = new OnboardingService(workRequestDAO, enterpriseDAO, personDAO);
         PoliceRecordsService policeRecordsService = new PoliceRecordsService(workRequestDAO, personDAO, onboardingService);
         VolunteerAdminService volunteerAdminService = new VolunteerAdminService(personDAO, onboardingService);
+        FamilyAdminService familyAdminService = new FamilyAdminService(householdDAO, personDAO, childDAO, pickupDAO,
+                codeDAO, workRequestDAO, onboardingService);
         ScheduleService scheduleService = new ScheduleService(serviceDAO, attendanceDAO);
         ReportService reportService = new ReportService(reportDAO, serviceDAO);
 
@@ -120,6 +126,7 @@ public class AppContext {
         adminController = new AdminController(volunteerAdminService, scheduleService, reportService, session);
         onboardingController = new OnboardingController(onboardingService, session);
         policeController = new PoliceController(policeRecordsService, session);
+        familyAdminController = new FamilyAdminController(familyAdminService, session);
     }
 
     public Session getSession() { return session; }
@@ -134,4 +141,5 @@ public class AppContext {
     public AdminController getAdminController() { return adminController; }
     public OnboardingController getOnboardingController() { return onboardingController; }
     public PoliceController getPoliceController() { return policeController; }
+    public FamilyAdminController getFamilyAdminController() { return familyAdminController; }
 }

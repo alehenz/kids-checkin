@@ -129,7 +129,7 @@ public class PastorOnboardingPanel extends JPanel implements Refreshable {
         try {
             queue = new ArrayList<>();
             for (WorkRequest r : controller.loadPastoralQueue()) {
-                if (r.getStatus() == WorkRequestStatus.SUBMITTED) {
+                if (r instanceof VolunteerApplicationRequest && r.getStatus() == WorkRequestStatus.SUBMITTED) {
                     queue.add(r); // open items only; history stays in the database and reports
                 }
             }

@@ -19,6 +19,7 @@ import kidscheckin.model.enums.WorkRequestType;
 import kidscheckin.model.workrequest.DisclosureRequest;
 import kidscheckin.model.workrequest.InterviewRequest;
 import kidscheckin.model.workrequest.PoliceCheckRequest;
+import kidscheckin.model.workrequest.RemovalRequest;
 import kidscheckin.model.workrequest.WorkRequest;
 import kidscheckin.model.workrequest.WorkRequestFactory;
 
@@ -30,19 +31,22 @@ public class MySqlWorkRequestDAO implements WorkRequestDAO {
 
     private static final String SELECT =
             "SELECT w.*, CONCAT(s.fname, ' ', s.lname) AS sender_name, o.name AS receiver_name, "
-          + "CONCAT(a.fname, ' ', a.lname) AS assigned_name, CONCAT(sub.fname, ' ', sub.lname) AS subject_name "
+          + "CONCAT(a.fname, ' ', a.lname) AS assigned_name, CONCAT(sub.fname, ' ', sub.lname) AS subject_name, "
+          + "COALESCE(CONCAT(tc.fname, ' ', tc.lname), CONCAT(tp.fname, ' ', tp.lname)) AS target_name "
           + "FROM work_request w "
           + "JOIN person s ON s.person_id = w.sender_id "
           + "JOIN organization o ON o.org_id = w.receiver_org_id "
           + "JOIN person sub ON sub.person_id = w.subject_id "
-          + "LEFT JOIN person a ON a.person_id = w.assigned_to ";
+          + "LEFT JOIN person a ON a.person_id = w.assigned_to "
+          + "LEFT JOIN child tc ON tc.child_id = w.target_child_id "
+          + "LEFT JOIN person tp ON tp.person_id = w.target_person_id ";
 
     @Override
     public void insert(WorkRequest r) {
         String sql = "INSERT INTO work_request (request_type, status, sender_id, receiver_org_id, assigned_to, "
                    + "subject_id, related_request_id, message, resolution, check_result, fee_paid, org_code, "
-                   + "scheduled_at, interview_outcome, created_at) "
-                   + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                   + "scheduled_at, interview_outcome, created_at, target_child_id, target_person_id) "
+                   + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, r.getType().getDbValue());
             ps.setString(2, r.getStatus().getDbValue());
@@ -59,6 +63,8 @@ public class MySqlWorkRequestDAO implements WorkRequestDAO {
             setTime(ps, 13, r instanceof InterviewRequest ? ((InterviewRequest) r).getScheduledAt() : null);
             ps.setString(14, outcomeValue(r));
             setTime(ps, 15, r.getCreatedAt());
+            JdbcUtil.setNullableInt(ps, 16, r instanceof RemovalRequest ? ((RemovalRequest) r).getTargetChildId() : null);
+            JdbcUtil.setNullableInt(ps, 17, r instanceof RemovalRequest ? ((RemovalRequest) r).getTargetPersonId() : null);
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 keys.next();
@@ -151,6 +157,11 @@ public class MySqlWorkRequestDAO implements WorkRequestDAO {
             Integer related = JdbcUtil.getInteger(rs, "related_request_id");
             d.setPoliceCheckId(related == null ? 0 : related);
             d.setDisclosedResult(result);
+        } else if (r instanceof RemovalRequest) {
+            RemovalRequest rr = (RemovalRequest) r;
+            rr.setTargetChildId(JdbcUtil.getInteger(rs, "target_child_id"));
+            rr.setTargetPersonId(JdbcUtil.getInteger(rs, "target_person_id"));
+            rr.setTargetName(rs.getString("target_name"));
         } else if (r instanceof InterviewRequest) {
             InterviewRequest i = (InterviewRequest) r;
             i.setScheduledAt(JdbcUtil.toLocalDateTime(rs.getTimestamp("scheduled_at")));

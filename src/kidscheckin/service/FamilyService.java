@@ -3,6 +3,8 @@ package kidscheckin.service;
 import java.util.List;
 import kidscheckin.dao.AuthorizedPickupDAO;
 import kidscheckin.dao.ChildDAO;
+import kidscheckin.dao.EnterpriseDAO;
+import kidscheckin.dao.WorkRequestDAO;
 import kidscheckin.dao.HouseholdDAO;
 import kidscheckin.dao.PersonDAO;
 import kidscheckin.dao.ReportDAO;
@@ -12,7 +14,10 @@ import kidscheckin.model.ChildForm;
 import kidscheckin.model.Household;
 import kidscheckin.model.Person;
 import kidscheckin.model.ReportTable;
+import kidscheckin.model.enums.OrganizationType;
 import kidscheckin.model.enums.Role;
+import kidscheckin.model.workrequest.RemovalRequest;
+import kidscheckin.model.workrequest.WorkRequest;
 
 /** Parent-side use cases: Register child, Update profiles, Manage pickup list, View check-in history. */
 public class FamilyService {
@@ -22,14 +27,19 @@ public class FamilyService {
     private final ChildDAO childDAO;
     private final AuthorizedPickupDAO pickupDAO;
     private final ReportDAO reportDAO;
+    private final WorkRequestDAO workRequestDAO;
+    private final EnterpriseDAO enterpriseDAO;
 
     public FamilyService(HouseholdDAO householdDAO, PersonDAO personDAO, ChildDAO childDAO,
-                         AuthorizedPickupDAO pickupDAO, ReportDAO reportDAO) {
+                         AuthorizedPickupDAO pickupDAO, ReportDAO reportDAO,
+                         WorkRequestDAO workRequestDAO, EnterpriseDAO enterpriseDAO) {
         this.householdDAO = householdDAO;
         this.personDAO = personDAO;
         this.childDAO = childDAO;
         this.pickupDAO = pickupDAO;
         this.reportDAO = reportDAO;
+        this.workRequestDAO = workRequestDAO;
+        this.enterpriseDAO = enterpriseDAO;
     }
 
     /** Every parent action is scoped to the parent's own household; this is the guard. */
@@ -93,6 +103,41 @@ public class FamilyService {
             throw new BusinessRuleException("Select a person to remove.");
         }
         pickupDAO.delete(pickup.getPickupId(), householdOf(user));
+    }
+
+    /**
+     * Work request: Removal Request (guardian -> Pastoral Office). Parents cannot delete
+     * records; only the pastor acts on the request. Exactly one of child or guardian is given.
+     */
+    public void requestRemoval(Person user, Child child, Person guardian, String reason) {
+        int id = householdOf(user);
+        if ((child == null) == (guardian == null)) {
+            throw new BusinessRuleException("Select the child or guardian to remove.");
+        }
+        if (child != null && child.getHouseholdId() != id) {
+            throw new BusinessRuleException("Select one of your own children.");
+        }
+        if (guardian != null && (guardian.getHouseholdId() == null || guardian.getHouseholdId() != id)) {
+            throw new BusinessRuleException("Select a guardian in your own family.");
+        }
+        for (WorkRequest r : workRequestDAO.findBySubject(user.getPersonId())) {
+            if (r instanceof RemovalRequest && r.isOpen()) {
+                RemovalRequest rr = (RemovalRequest) r;
+                boolean same = child != null ? Integer.valueOf(child.getChildId()).equals(rr.getTargetChildId())
+                        : Integer.valueOf(guardian.getPersonId()).equals(rr.getTargetPersonId());
+                if (same) {
+                    throw new BusinessRuleException("You already asked the pastor to remove this person.");
+                }
+            }
+        }
+        RemovalRequest r = new RemovalRequest();
+        r.setSenderId(user.getPersonId());
+        r.setSubjectId(user.getPersonId());
+        r.setReceiverOrgId(enterpriseDAO.findOrganization(OrganizationType.PASTORAL_OFFICE).getOrgId());
+        r.setTargetChildId(child != null ? child.getChildId() : null);
+        r.setTargetPersonId(guardian != null ? guardian.getPersonId() : null);
+        r.setMessage(Validation.required(reason, "A reason for the pastor"));
+        workRequestDAO.insert(r);
     }
 
     public ReportTable getHistory(Person user) {

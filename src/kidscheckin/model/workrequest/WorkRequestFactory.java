@@ -13,6 +13,7 @@ public final class WorkRequestFactory {
             case POLICE_CHECK: return new PoliceCheckRequest();
             case DISCLOSURE: return new DisclosureRequest();
             case INTERVIEW: return new InterviewRequest();
+            case REMOVAL_REQUEST: return new RemovalRequest();
             default: throw new IllegalArgumentException("Unknown work request type: " + type);
         }
     }

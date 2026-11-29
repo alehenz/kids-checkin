@@ -15,16 +15,30 @@ public class MySqlHouseholdDAO implements HouseholdDAO {
 
     @Override
     public List<Household> search(String term) {
-        // Any family member's name can find the household: household name,
-        // parent first/last name, or child first/last name. Prefix match.
-        String sql = "SELECT DISTINCT h.household_id, h.household_name, h.address, h.status "
+        // Any ACTIVE family member's name finds the household. Inactive and merged families are hidden.
+        return runSearch("SELECT DISTINCT h.household_id, h.household_name, h.address, h.status "
+                   + "FROM household h "
+                   + "LEFT JOIN person p ON p.household_id = h.household_id AND p.is_active = 'Y' "
+                   + "LEFT JOIN child c ON c.household_id = h.household_id AND c.is_active = 'Y' "
+                   + "WHERE h.status IN ('Active', 'Pending') AND (UPPER(h.household_name) LIKE ? "
+                   + "   OR UPPER(p.fname) LIKE ? OR UPPER(p.lname) LIKE ? "
+                   + "   OR UPPER(c.fname) LIKE ? OR UPPER(c.lname) LIKE ?) "
+                   + "ORDER BY h.household_name, h.household_id", term);
+    }
+
+    @Override
+    public List<Household> searchAll(String term) {
+        return runSearch("SELECT DISTINCT h.household_id, h.household_name, h.address, h.status "
                    + "FROM household h "
                    + "LEFT JOIN person p ON p.household_id = h.household_id "
                    + "LEFT JOIN child c ON c.household_id = h.household_id "
                    + "WHERE UPPER(h.household_name) LIKE ? "
                    + "   OR UPPER(p.fname) LIKE ? OR UPPER(p.lname) LIKE ? "
                    + "   OR UPPER(c.fname) LIKE ? OR UPPER(c.lname) LIKE ? "
-                   + "ORDER BY h.household_name";
+                   + "ORDER BY h.household_name, h.household_id", term);
+    }
+
+    private List<Household> runSearch(String sql, String term) {
         String pattern = term.trim().toUpperCase() + "%";
         List<Household> result = new ArrayList<>();
         try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql)) {
@@ -53,6 +67,18 @@ public class MySqlHouseholdDAO implements HouseholdDAO {
             }
         } catch (SQLException e) {
             throw new DataAccessException("Could not load household " + householdId, e);
+        }
+    }
+
+    @Override
+    public void markMerged(int duplicateId, int keptId) {
+        String sql = "UPDATE household SET status = 'Merged', merged_into = ? WHERE household_id = ?";
+        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql)) {
+            ps.setInt(1, keptId);
+            ps.setInt(2, duplicateId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not mark household as merged", e);
         }
     }
 

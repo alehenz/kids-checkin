@@ -24,7 +24,8 @@ public class FamilyPanel extends JPanel implements Refreshable {
     private final FamilyController controller;
     private final JTextField familyName = new JTextField(20);
     private final JTextField address = new JTextField(28);
-    private final DefaultListModel<String> guardians = new DefaultListModel<>();
+    private final DefaultListModel<Person> guardians = new DefaultListModel<>();
+    private final JList<Person> guardianList = new JList<>(guardians);
     private final DefaultListModel<Child> children = new DefaultListModel<>();
     private final JList<Child> childList = new JList<>(children);
     private final ChildFormPanel childForm = new ChildFormPanel();
@@ -44,9 +45,14 @@ public class FamilyPanel extends JPanel implements Refreshable {
 
         JButton addGuardian = new JButton("Add guardian (e.g. spouse)");
         addGuardian.addActionListener(e -> addGuardian());
+        JButton removeGuardian = new JButton("Ask pastor to remove");
+        removeGuardian.addActionListener(e -> requestGuardianRemoval());
+        JPanel guardianButtons = new JPanel(new GridLayout(1, 2, 4, 4));
+        guardianButtons.add(addGuardian);
+        guardianButtons.add(removeGuardian);
         JPanel guardianPanel = new JPanel(new BorderLayout());
-        guardianPanel.add(new JScrollPane(new JList<>(guardians)), BorderLayout.CENTER);
-        guardianPanel.add(addGuardian, BorderLayout.SOUTH);
+        guardianPanel.add(new JScrollPane(guardianList), BorderLayout.CENTER);
+        guardianPanel.add(guardianButtons, BorderLayout.SOUTH);
 
         JPanel top = new JPanel(new GridLayout(1, 2, 8, 8));
         top.add(Forms.titled(householdForm, "Family"));
@@ -65,9 +71,14 @@ public class FamilyPanel extends JPanel implements Refreshable {
             childForm.clear();
             childForm.setLastName(familyName.getText());
         });
+        JButton removeChild = new JButton("Ask pastor to remove");
+        removeChild.addActionListener(e -> requestChildRemoval());
+        JPanel childButtons = new JPanel(new GridLayout(2, 1, 4, 4));
+        childButtons.add(newChild);
+        childButtons.add(removeChild);
         JPanel listPanel = new JPanel(new BorderLayout());
         listPanel.add(new JScrollPane(childList), BorderLayout.CENTER);
-        listPanel.add(newChild, BorderLayout.SOUTH);
+        listPanel.add(childButtons, BorderLayout.SOUTH);
 
         JButton saveChild = new JButton("Save child");
         saveChild.addActionListener(e -> saveChild());
@@ -93,9 +104,7 @@ public class FamilyPanel extends JPanel implements Refreshable {
             children.clear();
             h.getChildren().forEach(children::addElement);
             guardians.clear();
-            for (Person p : controller.loadGuardians()) {
-                guardians.addElement(p.getFullName() + "  " + p.getPhone());
-            }
+            controller.loadGuardians().forEach(guardians::addElement);
         } catch (RuntimeException ex) {
             UiErrors.show(this, ex);
         }
@@ -109,6 +118,33 @@ public class FamilyPanel extends JPanel implements Refreshable {
             run(() -> controller.onUpdateChild(selected, childForm.getForm()), "Child updated.");
         }
         consent.setSelected(false);
+    }
+
+    /** Parents cannot delete records; they send a Removal Request work request to the pastor. */
+    private void requestChildRemoval() {
+        Child c = childList.getSelectedValue();
+        if (c == null) {
+            JOptionPane.showMessageDialog(this, "Select a child first.");
+            return;
+        }
+        String reason = JOptionPane.showInputDialog(this, "Why should " + c.getFullName()
+                + " be removed? (for example: moved to another church)");
+        if (reason != null) {
+            run(() -> controller.onRequestChildRemoval(c, reason),
+                    "Request sent. The pastor will review it; history is always kept.");
+        }
+    }
+
+    private void requestGuardianRemoval() {
+        Person p = guardianList.getSelectedValue();
+        if (p == null) {
+            JOptionPane.showMessageDialog(this, "Select a guardian first.");
+            return;
+        }
+        String reason = JOptionPane.showInputDialog(this, "Why should " + p.getFullName() + " be removed?");
+        if (reason != null) {
+            run(() -> controller.onRequestGuardianRemoval(p, reason), "Request sent to the pastor.");
+        }
     }
 
     private void addGuardian() {
