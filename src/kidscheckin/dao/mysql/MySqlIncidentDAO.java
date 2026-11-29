@@ -1,20 +1,21 @@
-package kidscheckin.dao.oracle;
+package kidscheckin.dao.mysql;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import kidscheckin.dao.DataAccessException;
 import kidscheckin.dao.IncidentDAO;
 import kidscheckin.model.Incident;
 
-public class OracleIncidentDAO implements IncidentDAO {
+public class MySqlIncidentDAO implements IncidentDAO {
 
     @Override
     public void insert(Incident i) {
         String sql = "INSERT INTO incident (service_id, room_id, child_id, reported_by, type, description, reported_at) "
                    + "VALUES (?, ?, ?, ?, ?, ?, ?)";
-        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, new String[] {"INCIDENT_ID"})) {
+        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, i.getServiceId());
             JdbcUtil.setNullableInt(ps, 2, i.getRoomId());
             JdbcUtil.setNullableInt(ps, 3, i.getChildId());

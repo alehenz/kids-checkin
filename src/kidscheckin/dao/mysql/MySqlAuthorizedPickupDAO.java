@@ -1,15 +1,16 @@
-package kidscheckin.dao.oracle;
+package kidscheckin.dao.mysql;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import kidscheckin.dao.AuthorizedPickupDAO;
 import kidscheckin.dao.DataAccessException;
 import kidscheckin.model.AuthorizedPickup;
 
-public class OracleAuthorizedPickupDAO implements AuthorizedPickupDAO {
+public class MySqlAuthorizedPickupDAO implements AuthorizedPickupDAO {
 
     @Override
     public List<AuthorizedPickup> findByHousehold(int householdId) {
@@ -39,7 +40,7 @@ public class OracleAuthorizedPickupDAO implements AuthorizedPickupDAO {
     public int insert(AuthorizedPickup p) {
         String sql = "INSERT INTO authorized_pickup (household_id, full_name, relationship, phone, is_restricted) "
                    + "VALUES (?, ?, ?, ?, ?)";
-        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, new String[] {"PICKUP_ID"})) {
+        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, p.getHouseholdId());
             ps.setString(2, p.getFullName());
             ps.setString(3, p.getRelationship());

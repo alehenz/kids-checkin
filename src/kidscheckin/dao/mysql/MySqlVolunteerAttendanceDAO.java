@@ -1,8 +1,9 @@
-package kidscheckin.dao.oracle;
+package kidscheckin.dao.mysql;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,13 +12,13 @@ import kidscheckin.dao.VolunteerAttendanceDAO;
 import kidscheckin.model.VolunteerAttendance;
 import kidscheckin.model.enums.Duty;
 
-public class OracleVolunteerAttendanceDAO implements VolunteerAttendanceDAO {
+public class MySqlVolunteerAttendanceDAO implements VolunteerAttendanceDAO {
 
     @Override
     public void insert(VolunteerAttendance v) {
         String sql = "INSERT INTO volunteer_attendance (service_id, person_id, room_id, duty, checkin_time) "
                    + "VALUES (?, ?, ?, ?, ?)";
-        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, new String[] {"VOL_ATT_ID"})) {
+        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, v.getServiceId());
             ps.setInt(2, v.getPersonId());
             JdbcUtil.setNullableInt(ps, 3, v.getRoomId());
@@ -60,7 +61,7 @@ public class OracleVolunteerAttendanceDAO implements VolunteerAttendanceDAO {
 
     @Override
     public List<String> findVolunteerNames(int serviceId, Integer roomId) {
-        String sql = "SELECT p.fname || ' ' || p.lname || ' (' || va.duty || ')' "
+        String sql = "SELECT CONCAT(p.fname, ' ', p.lname, ' (', va.duty, ')') "
                    + "FROM volunteer_attendance va JOIN person p ON p.person_id = va.person_id "
                    + "WHERE va.service_id = ? AND "
                    + (roomId == null ? "va.room_id IS NULL " : "va.room_id = ? ")

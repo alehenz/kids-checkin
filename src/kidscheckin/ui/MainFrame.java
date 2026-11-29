@@ -112,7 +112,7 @@ public class MainFrame extends JFrame {
     private void refreshStatus() {
         Session s = app.getSession();
         boolean police = s.hasRole(Role.POLICE_CLERK) || s.hasRole(Role.POLICE_SUPERVISOR);
-        String text = (police ? "Metro Police Service" : "Grace Community Church") + "   |   "
+        String text = (police ? "Metro Police Service" : "Example Church") + "   |   "
                 + s.getCurrentUser().getFullName() + "  " + s.getCurrentUser().getRoles();
         if (s.hasShift()) {
             text += "   |   " + s.getCurrentService() + "   |   Duty: " + s.getShift().getDuty();

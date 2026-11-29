@@ -11,7 +11,7 @@ import java.util.Properties;
 /**
  * Singleton that owns the single JDBC connection for this desktop app.
  * Settings come from db.properties in the project root (the folder NetBeans
- * runs from). Defaults match the Oracle 26ai Free Docker container.
+ * runs from). Defaults match the MySQL Docker container described in the README.
  *
  * Trade-off: a Singleton is global state. Fine for a single-user Swing app,
  * but a multi-user server would use a connection pool instead.
@@ -32,7 +32,7 @@ public final class DatabaseConnection {
         } catch (IOException e) {
             System.err.println("db.properties not found, using defaults.");
         }
-        url = props.getProperty("db.url", "jdbc:oracle:thin:@localhost:1522/FREEPDB1");
+        url = props.getProperty("db.url", "jdbc:mysql://localhost:3306/kidscheckin");
         user = props.getProperty("db.user", "kidscheckin");
         password = props.getProperty("db.password", "change_me");
     }

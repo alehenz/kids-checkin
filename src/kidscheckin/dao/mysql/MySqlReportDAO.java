@@ -1,4 +1,4 @@
-package kidscheckin.dao.oracle;
+package kidscheckin.dao.mysql;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -9,16 +9,16 @@ import kidscheckin.dao.ReportDAO;
 import kidscheckin.model.ReportTable;
 
 /** Read-only reporting queries. ATTENDANCE is the fact table; everything else is a dimension. */
-public class OracleReportDAO implements ReportDAO {
+public class MySqlReportDAO implements ReportDAO {
 
     @Override
     public ReportTable roomSummary(int serviceId) {
-        String sql = "SELECT r.name AS \"Room\", r.capacity AS \"Capacity\", "
-                   + "SUM(CASE WHEN a.status = 'Checked In' THEN 1 ELSE 0 END) AS \"In now\", "
-                   + "SUM(CASE WHEN a.status = 'Checked Out' THEN 1 ELSE 0 END) AS \"Checked out\", "
-                   + "SUM(CASE WHEN a.status = 'Cancelled' THEN 1 ELSE 0 END) AS \"Cancelled\", "
-                   + "SUM(CASE WHEN a.override_flag = 'Y' THEN 1 ELSE 0 END) AS \"Overrides\", "
-                   + "SUM(CASE WHEN a.status <> 'Cancelled' THEN 1 ELSE 0 END) AS \"Attended\" "
+        String sql = "SELECT r.name AS `Room`, r.capacity AS `Capacity`, "
+                   + "SUM(CASE WHEN a.status = 'Checked In' THEN 1 ELSE 0 END) AS `In now`, "
+                   + "SUM(CASE WHEN a.status = 'Checked Out' THEN 1 ELSE 0 END) AS `Checked out`, "
+                   + "SUM(CASE WHEN a.status = 'Cancelled' THEN 1 ELSE 0 END) AS `Cancelled`, "
+                   + "SUM(CASE WHEN a.override_flag = 'Y' THEN 1 ELSE 0 END) AS `Overrides`, "
+                   + "SUM(CASE WHEN a.status <> 'Cancelled' THEN 1 ELSE 0 END) AS `Attended` "
                    + "FROM room r "
                    + "LEFT JOIN attendance a ON a.room_id = r.room_id "
                    + "  AND a.code_id IN (SELECT code_id FROM household_code WHERE service_id = ?) "
@@ -28,9 +28,9 @@ public class OracleReportDAO implements ReportDAO {
 
     @Override
     public ReportTable incidents(int serviceId) {
-        String sql = "SELECT TO_CHAR(i.reported_at, 'HH24:MI') AS \"Time\", i.type AS \"Type\", "
-                   + "NVL(r.name, '-') AS \"Room\", NVL(c.fname || ' ' || c.lname, '-') AS \"Child\", "
-                   + "p.fname || ' ' || p.lname AS \"Reported by\", i.description AS \"Description\" "
+        String sql = "SELECT DATE_FORMAT(i.reported_at, '%H:%i') AS `Time`, i.type AS `Type`, "
+                   + "COALESCE(r.name, '-') AS `Room`, COALESCE(CONCAT(c.fname, ' ', c.lname), '-') AS `Child`, "
+                   + "CONCAT(p.fname, ' ', p.lname) AS `Reported by`, i.description AS `Description` "
                    + "FROM incident i "
                    + "JOIN person p ON p.person_id = i.reported_by "
                    + "LEFT JOIN room r ON r.room_id = i.room_id "
@@ -41,10 +41,10 @@ public class OracleReportDAO implements ReportDAO {
 
     @Override
     public ReportTable overrides(int serviceId) {
-        String sql = "SELECT TO_CHAR(a.checkout_time, 'HH24:MI') AS \"Time\", "
-                   + "c.fname || ' ' || c.lname AS \"Child\", a.released_to AS \"Released to\", "
-                   + "v.fname || ' ' || v.lname AS \"Volunteer\", ap.fname || ' ' || ap.lname AS \"Approved by\", "
-                   + "a.override_note AS \"Note\" "
+        String sql = "SELECT DATE_FORMAT(a.checkout_time, '%H:%i') AS `Time`, "
+                   + "CONCAT(c.fname, ' ', c.lname) AS `Child`, a.released_to AS `Released to`, "
+                   + "CONCAT(v.fname, ' ', v.lname) AS `Volunteer`, CONCAT(ap.fname, ' ', ap.lname) AS `Approved by`, "
+                   + "a.override_note AS `Note` "
                    + "FROM attendance a "
                    + "JOIN household_code hc ON hc.code_id = a.code_id "
                    + "JOIN child c ON c.child_id = a.child_id "
@@ -57,8 +57,8 @@ public class OracleReportDAO implements ReportDAO {
     @Override
     public ReportTable firstTimeChildren(int serviceId) {
         // A child is first-time if no earlier service has a non-cancelled attendance for them.
-        String sql = "SELECT c.fname || ' ' || c.lname AS \"Child\", h.household_name AS \"Family\", "
-                   + "r.name AS \"Room\" "
+        String sql = "SELECT CONCAT(c.fname, ' ', c.lname) AS `Child`, h.household_name AS `Family`, "
+                   + "r.name AS `Room` "
                    + "FROM attendance a "
                    + "JOIN household_code hc ON hc.code_id = a.code_id "
                    + "JOIN service s ON s.service_id = hc.service_id "
@@ -77,8 +77,8 @@ public class OracleReportDAO implements ReportDAO {
 
     @Override
     public ReportTable volunteersOnDuty(int serviceId) {
-        String sql = "SELECT p.fname || ' ' || p.lname AS \"Volunteer\", va.duty AS \"Duty\", "
-                   + "NVL(r.name, '-') AS \"Room\", TO_CHAR(va.checkin_time, 'HH24:MI') AS \"Checked in\" "
+        String sql = "SELECT CONCAT(p.fname, ' ', p.lname) AS `Volunteer`, va.duty AS `Duty`, "
+                   + "COALESCE(r.name, '-') AS `Room`, DATE_FORMAT(va.checkin_time, '%H:%i') AS `Checked in` "
                    + "FROM volunteer_attendance va "
                    + "JOIN person p ON p.person_id = va.person_id "
                    + "LEFT JOIN room r ON r.room_id = va.room_id "
@@ -88,10 +88,10 @@ public class OracleReportDAO implements ReportDAO {
 
     @Override
     public ReportTable householdHistory(int householdId) {
-        String sql = "SELECT TO_CHAR(s.start_datetime, 'YYYY-MM-DD HH24:MI') AS \"Service date\", "
-                   + "s.name AS \"Service\", c.fname AS \"Child\", r.name AS \"Room\", "
-                   + "TO_CHAR(a.checkin_time, 'HH24:MI') AS \"In\", "
-                   + "NVL(TO_CHAR(a.checkout_time, 'HH24:MI'), '-') AS \"Out\", a.status AS \"Status\" "
+        String sql = "SELECT DATE_FORMAT(s.start_datetime, '%Y-%m-%d %H:%i') AS `Service date`, "
+                   + "s.name AS `Service`, c.fname AS `Child`, r.name AS `Room`, "
+                   + "DATE_FORMAT(a.checkin_time, '%H:%i') AS `In`, "
+                   + "COALESCE(DATE_FORMAT(a.checkout_time, '%H:%i'), '-') AS `Out`, a.status AS `Status` "
                    + "FROM attendance a "
                    + "JOIN household_code hc ON hc.code_id = a.code_id "
                    + "JOIN service s ON s.service_id = hc.service_id "

@@ -1,4 +1,4 @@
-package kidscheckin.dao.oracle;
+package kidscheckin.dao.mysql;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -10,7 +10,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import kidscheckin.db.DatabaseConnection;
 
-/** Small helpers shared by the Oracle DAOs. Package-private on purpose. */
+/** Small helpers shared by the MySQL DAOs. Package-private on purpose. */
 final class JdbcUtil {
 
     private JdbcUtil() { }

@@ -1,8 +1,9 @@
-package kidscheckin.dao.oracle;
+package kidscheckin.dao.mysql;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,11 +12,11 @@ import kidscheckin.dao.DataAccessException;
 import kidscheckin.model.Attendance;
 import kidscheckin.model.enums.AttendanceStatus;
 
-public class OracleAttendanceDAO implements AttendanceDAO {
+public class MySqlAttendanceDAO implements AttendanceDAO {
 
     private static final String CHECKED_IN = AttendanceStatus.CHECKED_IN.getDbValue();
 
-    /** Attendance columns plus the CHILD columns OracleChildDAO.map expects. */
+    /** Attendance columns plus the CHILD columns MySqlChildDAO.map expects. */
     private static final String SELECT_WITH_CHILD =
             "SELECT a.attendance_id, a.child_id, a.room_id, a.code_id, a.checkin_time, "
           + "a.checkin_volunteer_id, a.checkout_time, a.checkout_volunteer_id, a.status, "
@@ -32,7 +33,7 @@ public class OracleAttendanceDAO implements AttendanceDAO {
         String sql = "INSERT INTO attendance (child_id, room_id, code_id, checkin_time, "
                    + "checkin_volunteer_id, status, override_flag, room_override_reason) "
                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, new String[] {"ATTENDANCE_ID"})) {
+        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, a.getChildId());
             ps.setInt(2, a.getRoomId());
             ps.setInt(3, a.getCodeId());
@@ -140,7 +141,7 @@ public class OracleAttendanceDAO implements AttendanceDAO {
     @Override
     public boolean checkOut(int attendanceId, int volunteerId) {
         // The status condition makes this safe against double checkout.
-        String sql = "UPDATE attendance SET status = ?, checkout_time = SYSDATE, "
+        String sql = "UPDATE attendance SET status = ?, checkout_time = NOW(), "
                    + "checkout_volunteer_id = ? WHERE attendance_id = ? AND status = ?";
         try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql)) {
             ps.setString(1, AttendanceStatus.CHECKED_OUT.getDbValue());
@@ -156,7 +157,7 @@ public class OracleAttendanceDAO implements AttendanceDAO {
     @Override
     public boolean overrideCheckOut(int attendanceId, int volunteerId, int approverId,
                                     String releasedTo, String note) {
-        String sql = "UPDATE attendance SET status = ?, checkout_time = SYSDATE, checkout_volunteer_id = ?, "
+        String sql = "UPDATE attendance SET status = ?, checkout_time = NOW(), checkout_volunteer_id = ?, "
                    + "override_flag = 'Y', override_approver_id = ?, released_to = ?, override_note = ? "
                    + "WHERE attendance_id = ? AND status = ?";
         try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql)) {
@@ -175,7 +176,7 @@ public class OracleAttendanceDAO implements AttendanceDAO {
 
     @Override
     public boolean cancel(int attendanceId, int cancelledBy) {
-        String sql = "UPDATE attendance SET status = ?, cancelled_by = ?, cancelled_at = SYSDATE "
+        String sql = "UPDATE attendance SET status = ?, cancelled_by = ?, cancelled_at = NOW() "
                    + "WHERE attendance_id = ? AND status = ?";
         try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql)) {
             ps.setString(1, AttendanceStatus.CANCELLED.getDbValue());
@@ -217,7 +218,7 @@ public class OracleAttendanceDAO implements AttendanceDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Attendance a = map(rs);
-                    a.setChild(OracleChildDAO.map(rs));
+                    a.setChild(MySqlChildDAO.map(rs));
                     a.setRoomName(rs.getString("room_name"));
                     result.add(a);
                 }

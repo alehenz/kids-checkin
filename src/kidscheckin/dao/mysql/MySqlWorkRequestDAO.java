@@ -1,8 +1,9 @@
-package kidscheckin.dao.oracle;
+package kidscheckin.dao.mysql;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.LocalDateTime;
@@ -25,11 +26,11 @@ import kidscheckin.model.workrequest.WorkRequestFactory;
  * Single-table inheritance mapping: every subclass lives in WORK_REQUEST, and
  * request_type tells WorkRequestFactory which subclass to build on the way out.
  */
-public class OracleWorkRequestDAO implements WorkRequestDAO {
+public class MySqlWorkRequestDAO implements WorkRequestDAO {
 
     private static final String SELECT =
-            "SELECT w.*, s.fname || ' ' || s.lname AS sender_name, o.name AS receiver_name, "
-          + "a.fname || ' ' || a.lname AS assigned_name, sub.fname || ' ' || sub.lname AS subject_name "
+            "SELECT w.*, CONCAT(s.fname, ' ', s.lname) AS sender_name, o.name AS receiver_name, "
+          + "CONCAT(a.fname, ' ', a.lname) AS assigned_name, CONCAT(sub.fname, ' ', sub.lname) AS subject_name "
           + "FROM work_request w "
           + "JOIN person s ON s.person_id = w.sender_id "
           + "JOIN organization o ON o.org_id = w.receiver_org_id "
@@ -42,7 +43,7 @@ public class OracleWorkRequestDAO implements WorkRequestDAO {
                    + "subject_id, related_request_id, message, resolution, check_result, fee_paid, org_code, "
                    + "scheduled_at, interview_outcome, created_at) "
                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, new String[] {"REQUEST_ID"})) {
+        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, r.getType().getDbValue());
             ps.setString(2, r.getStatus().getDbValue());
             ps.setInt(3, r.getSenderId());
@@ -71,7 +72,7 @@ public class OracleWorkRequestDAO implements WorkRequestDAO {
     @Override
     public boolean update(WorkRequest r, WorkRequestStatus expectedStatus) {
         String sql = "UPDATE work_request SET status = ?, assigned_to = ?, resolution = ?, check_result = ?, "
-                   + "scheduled_at = ?, interview_outcome = ?, updated_at = SYSDATE, resolved_at = ? "
+                   + "scheduled_at = ?, interview_outcome = ?, updated_at = NOW(), resolved_at = ? "
                    + "WHERE request_id = ? AND status = ?";
         try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql)) {
             ps.setString(1, r.getStatus().getDbValue());

@@ -1,4 +1,4 @@
-package kidscheckin.dao.oracle;
+package kidscheckin.dao.mysql;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -12,7 +12,7 @@ import kidscheckin.model.Organization;
 import kidscheckin.model.enums.EnterpriseType;
 import kidscheckin.model.enums.OrganizationType;
 
-public class OracleEnterpriseDAO implements EnterpriseDAO {
+public class MySqlEnterpriseDAO implements EnterpriseDAO {
 
     @Override
     public Enterprise findByType(EnterpriseType type) {

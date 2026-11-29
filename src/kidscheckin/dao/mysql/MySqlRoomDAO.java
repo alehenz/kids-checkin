@@ -1,4 +1,4 @@
-package kidscheckin.dao.oracle;
+package kidscheckin.dao.mysql;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -9,7 +9,7 @@ import kidscheckin.dao.DataAccessException;
 import kidscheckin.dao.RoomDAO;
 import kidscheckin.model.Room;
 
-public class OracleRoomDAO implements RoomDAO {
+public class MySqlRoomDAO implements RoomDAO {
 
     @Override
     public List<Room> findAll() {

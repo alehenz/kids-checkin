@@ -1,6 +1,6 @@
 # Test scenarios
 
-Run against a freshly loaded database (`kids_checkin_schema_v4.sql`, then `kids_checkin_seed_data.sql`). Scenarios are ordered so each builds on the previous one. Demo accounts are listed in the README.
+Run against a freshly loaded database (`kids_checkin_schema_mysql.sql`, then `kids_checkin_seed_mysql.sql`). Scenarios are ordered so each builds on the previous one. Demo accounts are listed in the README.
 
 ## Core check-in and checkout
 

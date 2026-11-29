@@ -1,16 +1,17 @@
-package kidscheckin.dao.oracle;
+package kidscheckin.dao.mysql;
 
 import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import kidscheckin.dao.ChildDAO;
 import kidscheckin.dao.DataAccessException;
 import kidscheckin.model.Child;
 
-public class OracleChildDAO implements ChildDAO {
+public class MySqlChildDAO implements ChildDAO {
 
     private static final String COLUMNS =
             "child_id, household_id, fname, lname, dob, school, is_walking, "
@@ -51,7 +52,7 @@ public class OracleChildDAO implements ChildDAO {
         String sql = "INSERT INTO child (household_id, fname, lname, dob, school, is_walking, "
                    + "allergies, disability, care_notes, consent_given, entered_by) "
                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, new String[] {"CHILD_ID"})) {
+        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, c.getHouseholdId());
             ps.setString(2, c.getFirstName());
             ps.setString(3, c.getLastName());

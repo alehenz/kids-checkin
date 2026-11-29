@@ -1,8 +1,9 @@
-package kidscheckin.dao.oracle;
+package kidscheckin.dao.mysql;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import kidscheckin.dao.DataAccessException;
@@ -10,7 +11,7 @@ import kidscheckin.dao.HouseholdDAO;
 import kidscheckin.model.Household;
 import kidscheckin.model.enums.HouseholdStatus;
 
-public class OracleHouseholdDAO implements HouseholdDAO {
+public class MySqlHouseholdDAO implements HouseholdDAO {
 
     @Override
     public List<Household> search(String term) {
@@ -58,7 +59,7 @@ public class OracleHouseholdDAO implements HouseholdDAO {
     @Override
     public int insert(String name, String address, HouseholdStatus status) {
         String sql = "INSERT INTO household (household_name, address, status) VALUES (?, ?, ?)";
-        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, new String[] {"HOUSEHOLD_ID"})) {
+        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, name);
             ps.setString(2, address);
             ps.setString(3, status.getDbValue());
