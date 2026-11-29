@@ -1,14 +1,15 @@
-package kidscheckin.dao.oracle;
+package kidscheckin.dao.mysql;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import kidscheckin.dao.DataAccessException;
 import kidscheckin.dao.HouseholdCodeDAO;
 import kidscheckin.model.HouseholdCode;
 import kidscheckin.model.enums.CodeStatus;
 
-public class OracleHouseholdCodeDAO implements HouseholdCodeDAO {
+public class MySqlHouseholdCodeDAO implements HouseholdCodeDAO {
 
     private static final String COLUMNS = "code_id, household_id, service_id, code, status";
 
@@ -46,8 +47,8 @@ public class OracleHouseholdCodeDAO implements HouseholdCodeDAO {
     public HouseholdCode insert(int householdId, int serviceId, String code) {
         String sql = "INSERT INTO household_code (household_id, service_id, code, status) "
                    + "VALUES (?, ?, ?, ?)";
-        // code_id comes from the sequence default; ask Oracle to return it.
-        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, new String[] {"CODE_ID"})) {
+        // code_id is AUTO_INCREMENT; ask MySQL to return the generated value.
+        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, householdId);
             ps.setInt(2, serviceId);
             ps.setString(3, code);

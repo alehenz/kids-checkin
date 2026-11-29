@@ -1,9 +1,10 @@
-package kidscheckin.dao.oracle;
+package kidscheckin.dao.mysql;
 
 import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -15,7 +16,7 @@ import kidscheckin.model.VolunteerProfile;
 import kidscheckin.model.enums.ClearanceStatus;
 import kidscheckin.model.enums.Role;
 
-public class OraclePersonDAO implements PersonDAO {
+public class MySqlPersonDAO implements PersonDAO {
 
     @Override
     public Person findById(int personId) {
@@ -74,7 +75,7 @@ public class OraclePersonDAO implements PersonDAO {
     public int insert(Person p) {
         String sql = "INSERT INTO person (household_id, fname, lname, dob, email, phone) "
                    + "VALUES (?, ?, ?, ?, ?, ?)";
-        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, new String[] {"PERSON_ID"})) {
+        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             JdbcUtil.setNullableInt(ps, 1, p.getHouseholdId());
             ps.setString(2, p.getFirstName());
             ps.setString(3, p.getLastName());

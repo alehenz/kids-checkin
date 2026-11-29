@@ -20,7 +20,7 @@ Kids Check-In addresses these with matched pickup codes, role-based access to ca
 
 | Enterprise | Organizations | Why it is essential |
 |---|---|---|
-| **Grace Community Church** | Kids Ministry, Pastoral Office | Runs the program: families, children, services, volunteers, and day-to-day safety |
+| **Example Church** | Kids Ministry, Pastoral Office | Runs the program: families, children, services, volunteers, and day-to-day safety |
 | **Metro Police Service** | Records Check Unit | The only party that can verify a volunteer has no record making them unsafe around children. The church cannot screen its own volunteers |
 
 Neither can deliver safe children's ministry alone: the church has the children and the volunteers, the police have the records. The police side simulates the police service's own portal; in production it would be replaced by an integration with that portal.
@@ -87,53 +87,63 @@ The application is layered so that each layer has one responsibility and depends
 | View | `ui` | Swing screens only: no SQL, no business rules |
 | Controller | `controller` | Translates user actions into service calls |
 | Service | `service` | Business rules and transactions |
-| Data access | `dao`, `dao.oracle` | DAO interfaces and their JDBC implementations; all SQL lives here |
+| Data access | `dao`, `dao.mysql` | DAO interfaces and their MySQL JDBC implementations; all SQL lives here |
 | Model | `model` | Domain classes and enums |
 
 **Design patterns**
 - **MVC** separates the Swing views from the logic behind them.
-- **DAO** keeps all SQL behind interfaces, so the database can be swapped without touching business logic.
+- **DAO** keeps all SQL behind interfaces, so the database can be swapped without touching business logic. The project proved this by migrating from Oracle to MySQL: only the `dao.mysql` package, the connection URL, and one block of `AppContext` changed.
 - **Strategy** (`TagPrinter`) lets the console printer be replaced by a real label printer.
 - **Singleton** (`DatabaseConnection`) manages the single JDBC connection for this desktop app.
 - **Dependency injection** by hand: `AppContext` is the only class that chooses implementations.
 - **Inheritance and polymorphism** in the work request hierarchy: an abstract `WorkRequest` with four subclasses, each defining its own allowed status transitions.
 - **Factory** (`WorkRequestFactory`) builds the right subclass from the `request_type` stored in the database (single-table inheritance).
 
-**Data integrity in the database.** Key safety rules are enforced by Oracle constraints, not only by Java code. For example: one code per family per service, a classroom volunteer must have a room, an override must name an approver who is not the checkout volunteer, and a cancelled check-in must record who cancelled it.
+**Data integrity in the database.** Key safety rules are enforced by MySQL CHECK and foreign key constraints, not only by Java code. For example: one code per family per service, a classroom volunteer must have a room, an override must name an approver who is not the checkout volunteer, and a cancelled check-in must record who cancelled it.
 
 ## Tech stack
 
 - Java 17+, Swing
-- Oracle AI Database 26ai Free, running in Docker
-- JDBC (Oracle `ojdbc11` driver)
+- MySQL 8.4, running in Docker
+- JDBC (MySQL Connector/J)
+- MySQL Workbench for viewing data
 - NetBeans (Ant project)
 
 ## Setup
 
-### 1. Start the database
+### 1. Start MySQL in Docker
 
 ```bash
-docker start oracle26ai
-docker ps        # wait until the status shows (healthy)
+docker run --name kidscheckin-mysql \
+  -e MYSQL_ROOT_PASSWORD=choose_a_root_password \
+  -e MYSQL_DATABASE=kidscheckin \
+  -e MYSQL_USER=kidscheckin \
+  -e MYSQL_PASSWORD=choose_an_app_password \
+  -e TZ=America/Toronto \
+  -p 3306:3306 \
+  -v kidscheckin_mysql_data:/var/lib/mysql \
+  -d mysql:8.4
 ```
 
-The app expects Oracle on `localhost:1522`, service name `FREEPDB1`. If you are creating the container for the first time, publish container port 1521 on host port 1522 and mount a volume at `/opt/oracle/oradata` so data survives restarts.
+This creates the `kidscheckin` database and a `kidscheckin` user with full rights on it. `TZ` keeps database timestamps in local time, matching the app. The volume keeps data across container restarts. Afterwards, start it with `docker start kidscheckin-mysql`.
 
 ### 2. Create the schema
 
-Connect as `SYSTEM` to `localhost:1522/FREEPDB1` (SQL Developer or any Oracle client) and run `00_create_user.sql`. Then connect as the new `kidscheckin` user and run, in order:
+Connect with MySQL Workbench to `localhost:3306` as `kidscheckin`, select the `kidscheckin` schema, and run, in order:
 
-1. `kids_checkin_schema_v4.sql`
-2. `kids_checkin_seed_data.sql`
+1. `kids_checkin_schema_mysql.sql`
+2. `kids_checkin_seed_mysql.sql`
+
+Each script can be rerun at any time to reset the database to its starting state.
 
 ### 3. Configure the connection
 
-Copy `db.properties.example` to `db.properties` in the project root and enter the database user and password. `db.properties` is excluded from Git so credentials are never committed.
+Copy `db.properties.example` to `db.properties` in the project root and enter the app password. `db.properties` is excluded from Git so credentials are never committed.
 
 ### 4. Open and run in NetBeans
 
 1. File > Open Project > select this folder.
-2. Confirm the Oracle driver in `lib/` is listed under Libraries.
+2. Add the MySQL Connector/J jar (in `lib/`) under Libraries.
 3. Project Properties > Run > Main Class: `kidscheckin.KidsCheckInApp`.
 4. Clean and Build, then Run. Printed tags appear in the Output window.
 
@@ -161,7 +171,7 @@ KidsCheckIn/
 │   ├── model/          Domain classes and enums
 │   │   └── workrequest/  WorkRequest hierarchy, factory, onboarding status
 │   ├── dao/            DAO interfaces
-│   │   └── oracle/     Oracle JDBC implementations
+│   │   └── mysql/      MySQL JDBC implementations
 │   ├── db/             DatabaseConnection
 │   ├── service/        Business rules and transactions
 │   ├── controller/     UI event handling
@@ -171,7 +181,7 @@ KidsCheckIn/
 │   ├── AppContext.java Composition root
 │   └── KidsCheckInApp.java
 ├── docs/               Diagrams, screenshots, test scenarios
-├── lib/                Oracle JDBC driver
+├── lib/                MySQL Connector/J driver
 └── *.sql               Database setup scripts
 ```
 

@@ -1,8 +1,9 @@
-package kidscheckin.dao.oracle;
+package kidscheckin.dao.mysql;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -12,7 +13,7 @@ import kidscheckin.dao.ServiceDAO;
 import kidscheckin.model.Service;
 import kidscheckin.model.enums.ServiceStatus;
 
-public class OracleServiceDAO implements ServiceDAO {
+public class MySqlServiceDAO implements ServiceDAO {
 
     @Override
     public List<Service> findOpen() {
@@ -66,7 +67,7 @@ public class OracleServiceDAO implements ServiceDAO {
     @Override
     public int insert(String name, LocalDateTime start) {
         String sql = "INSERT INTO service (name, start_datetime, status) VALUES (?, ?, ?)";
-        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, new String[] {"SERVICE_ID"})) {
+        try (PreparedStatement ps = JdbcUtil.conn().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, name);
             ps.setTimestamp(2, Timestamp.valueOf(start));
             ps.setString(3, ServiceStatus.SCHEDULED.getDbValue());

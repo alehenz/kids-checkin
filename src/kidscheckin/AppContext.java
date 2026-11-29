@@ -24,19 +24,19 @@ import kidscheckin.dao.RoomDAO;
 import kidscheckin.dao.ServiceDAO;
 import kidscheckin.dao.VolunteerAttendanceDAO;
 import kidscheckin.dao.WorkRequestDAO;
-import kidscheckin.dao.oracle.OracleAttendanceDAO;
-import kidscheckin.dao.oracle.OracleAuthorizedPickupDAO;
-import kidscheckin.dao.oracle.OracleChildDAO;
-import kidscheckin.dao.oracle.OracleEnterpriseDAO;
-import kidscheckin.dao.oracle.OracleHouseholdCodeDAO;
-import kidscheckin.dao.oracle.OracleHouseholdDAO;
-import kidscheckin.dao.oracle.OracleIncidentDAO;
-import kidscheckin.dao.oracle.OraclePersonDAO;
-import kidscheckin.dao.oracle.OracleReportDAO;
-import kidscheckin.dao.oracle.OracleRoomDAO;
-import kidscheckin.dao.oracle.OracleServiceDAO;
-import kidscheckin.dao.oracle.OracleVolunteerAttendanceDAO;
-import kidscheckin.dao.oracle.OracleWorkRequestDAO;
+import kidscheckin.dao.mysql.MySqlAttendanceDAO;
+import kidscheckin.dao.mysql.MySqlAuthorizedPickupDAO;
+import kidscheckin.dao.mysql.MySqlChildDAO;
+import kidscheckin.dao.mysql.MySqlEnterpriseDAO;
+import kidscheckin.dao.mysql.MySqlHouseholdCodeDAO;
+import kidscheckin.dao.mysql.MySqlHouseholdDAO;
+import kidscheckin.dao.mysql.MySqlIncidentDAO;
+import kidscheckin.dao.mysql.MySqlPersonDAO;
+import kidscheckin.dao.mysql.MySqlReportDAO;
+import kidscheckin.dao.mysql.MySqlRoomDAO;
+import kidscheckin.dao.mysql.MySqlServiceDAO;
+import kidscheckin.dao.mysql.MySqlVolunteerAttendanceDAO;
+import kidscheckin.dao.mysql.MySqlWorkRequestDAO;
 import kidscheckin.printing.ConsoleTagPrinter;
 import kidscheckin.printing.TagPrinter;
 import kidscheckin.service.AuthService;
@@ -56,7 +56,7 @@ import kidscheckin.service.VolunteerAdminService;
 
 /**
  * Composition root: the ONLY class that knows which implementations are used.
- * Swap OracleXxxDAO for a fake, or ConsoleTagPrinter for a real printer, here and
+ * Swap MySqlXxxDAO for a fake (or for another database), or ConsoleTagPrinter for a real printer, here and
  * nowhere else. This is dependency injection done by hand.
  */
 public class AppContext {
@@ -76,19 +76,19 @@ public class AppContext {
 
     public AppContext() {
         // Data access layer
-        PersonDAO personDAO = new OraclePersonDAO();
-        HouseholdDAO householdDAO = new OracleHouseholdDAO();
-        ChildDAO childDAO = new OracleChildDAO();
-        RoomDAO roomDAO = new OracleRoomDAO();
-        ServiceDAO serviceDAO = new OracleServiceDAO();
-        HouseholdCodeDAO codeDAO = new OracleHouseholdCodeDAO();
-        AttendanceDAO attendanceDAO = new OracleAttendanceDAO();
-        VolunteerAttendanceDAO volunteerAttendanceDAO = new OracleVolunteerAttendanceDAO();
-        AuthorizedPickupDAO pickupDAO = new OracleAuthorizedPickupDAO();
-        IncidentDAO incidentDAO = new OracleIncidentDAO();
-        ReportDAO reportDAO = new OracleReportDAO();
-        EnterpriseDAO enterpriseDAO = new OracleEnterpriseDAO();
-        WorkRequestDAO workRequestDAO = new OracleWorkRequestDAO();
+        PersonDAO personDAO = new MySqlPersonDAO();
+        HouseholdDAO householdDAO = new MySqlHouseholdDAO();
+        ChildDAO childDAO = new MySqlChildDAO();
+        RoomDAO roomDAO = new MySqlRoomDAO();
+        ServiceDAO serviceDAO = new MySqlServiceDAO();
+        HouseholdCodeDAO codeDAO = new MySqlHouseholdCodeDAO();
+        AttendanceDAO attendanceDAO = new MySqlAttendanceDAO();
+        VolunteerAttendanceDAO volunteerAttendanceDAO = new MySqlVolunteerAttendanceDAO();
+        AuthorizedPickupDAO pickupDAO = new MySqlAuthorizedPickupDAO();
+        IncidentDAO incidentDAO = new MySqlIncidentDAO();
+        ReportDAO reportDAO = new MySqlReportDAO();
+        EnterpriseDAO enterpriseDAO = new MySqlEnterpriseDAO();
+        WorkRequestDAO workRequestDAO = new MySqlWorkRequestDAO();
         TagPrinter printer = new ConsoleTagPrinter();
 
         // Service layer (business rules)
