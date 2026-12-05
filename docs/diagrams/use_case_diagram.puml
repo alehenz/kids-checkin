@@ -1,0 +1,149 @@
+@startuml
+title Kids Check-In: Use Case Diagram
+left to right direction
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor #F3F0FF
+  BorderColor #6D4AFF
+}
+skinparam rectangle {
+  BorderColor #444444
+}
+
+actor "Parent / Guardian" as Parent
+actor "Volunteer" as Volunteer
+actor "Pastor (Admin)" as Pastor
+actor "Records Clerk" as Clerk
+actor "Records Supervisor" as Supervisor
+
+rectangle "Kids Check-In System" {
+package "Example Church" {
+
+  usecase "Sign in" as SignIn
+
+  rectangle "My family" {
+    usecase "Create parent account" as CreateAccount
+    usecase "Claim counter registration" as Claim
+    usecase "Update family details" as UpdateFamily
+    usecase "Add guardian" as AddGuardian
+    usecase "Register child" as RegisterChild
+    usecase "Update child" as UpdateChild
+    usecase "Enter child care info" as CareInfo
+    usecase "Manage pickup list" as Pickup
+    usecase "View check-in history" as History
+    usecase "Request removal" as RequestRemoval
+  }
+
+  rectangle "Volunteer onboarding" {
+    usecase "Apply to volunteer" as Apply
+    usecase "Submit police check" as SubmitCheck
+    usecase "Consent to disclosure" as Consent
+    usecase "Confirm interview" as ConfirmInterview
+    usecase "Review application" as ReviewApp
+    usecase "Schedule interview" as ScheduleInterview
+    usecase "Record interview outcome" as RecordOutcome
+    usecase "Approve volunteer" as Approve
+    usecase "Register volunteer" as RegisterVolunteer
+  }
+
+  rectangle "Sunday operations" {
+    usecase "Start shift" as StartShift
+    usecase "Check in child" as CheckIn
+    usecase "Register family at counter" as CounterReg
+    usecase "Reprint tags" as Reprint
+    usecase "Check out child" as CheckOut
+    usecase "Verify pickup code" as VerifyCode
+    usecase "Release by photo ID" as Override
+    usecase "View room roster" as Roster
+    usecase "Undo check-in" as Undo
+    usecase "Report incident" as Incident
+  }
+
+  rectangle "Administration" {
+    usecase "Process removal request" as ProcessRemoval
+    usecase "Deactivate or reactivate record" as Deactivate
+    usecase "Permanently delete record" as HardDelete
+    usecase "Merge duplicate families" as Merge
+    usecase "Schedule, open, close service" as Services
+    usecase "Run reports" as Reports
+    usecase "Set police organization code" as OrgCode
+  }
+}
+
+package "Metro Police Service (simulated portal)" {
+  usecase "Assign check to clerk" as Assign
+  usecase "Complete check" as Complete
+  usecase "Release result to applicant" as Release
+  usecase "Process disclosure" as Disclose
+}
+}
+
+' ---------------- Associations
+Parent --> SignIn
+Parent --> CreateAccount
+Parent --> Claim
+Parent --> UpdateFamily
+Parent --> AddGuardian
+Parent --> RegisterChild
+Parent --> UpdateChild
+Parent --> Pickup
+Parent --> History
+Parent --> RequestRemoval
+Parent --> Apply
+
+Volunteer --> SignIn
+Volunteer --> SubmitCheck
+Volunteer --> Consent
+Volunteer --> ConfirmInterview
+Volunteer --> StartShift
+Volunteer --> CheckIn
+Volunteer --> CheckOut
+Volunteer --> Roster
+Volunteer --> Undo
+Volunteer --> Incident
+
+Pastor --> SignIn
+Pastor --> ReviewApp
+Pastor --> ScheduleInterview
+Pastor --> RecordOutcome
+Pastor --> Approve
+Pastor --> RegisterVolunteer
+Pastor --> Override
+Pastor --> ProcessRemoval
+Pastor --> Deactivate
+Pastor --> HardDelete
+Pastor --> Merge
+Pastor --> Services
+Pastor --> Reports
+Pastor --> OrgCode
+
+Clerk --> Complete
+Clerk --> Disclose
+Supervisor --> Assign
+Supervisor --> Release
+Supervisor --> Disclose
+
+' ---------------- Include and extend
+RegisterChild ..> CareInfo : <<include>>
+CounterReg ..> CareInfo : <<include>>
+CounterReg ..> CheckIn : <<extend>>\n(family not found)
+Reprint ..> CheckIn : <<extend>>\n(printer failed)
+CheckOut ..> VerifyCode : <<include>>
+Override ..> CheckOut : <<extend>>\n(no valid code)
+Incident ..> Override : <<extend>>\n(pickup refused)
+ProcessRemoval ..> Deactivate : <<include>>
+
+note "Submit police check and Consent to disclosure\nsend work requests to the Records Check Unit queue." as WR
+SubmitCheck .. WR
+Consent .. WR
+
+note right of CheckIn
+  Precondition: the volunteer
+  has started a shift (Start shift).
+end note
+
+note bottom of Approve
+  Gate: the police disclosed a Clear
+  result AND the interview was Passed.
+end note
+@enduml
