@@ -1,6 +1,6 @@
 # Kids Check-In
 
-A Java Swing platform that helps a church kids ministry keep children safe from drop-off to pickup, and connects the church with the police service that screens its volunteers. Parents register their families, volunteers check children in and out with matching security codes, the pastor manages services and volunteers, and police records staff process the vulnerable sector checks every children's volunteer needs.
+A JavaFX platform that helps a church kids ministry keep children safe from drop-off to pickup, and connects the church with the police service that screens its volunteers. Parents register their families, volunteers check children in and out with matching security codes, the pastor manages services and volunteers, and police records staff process the vulnerable sector checks every children's volunteer needs.
 
 Built for INFO 5100 (Application Engineering and Development) at Northeastern University Toronto.
 
@@ -35,7 +35,7 @@ Neither can deliver safe children's ministry alone: the church has the children 
 | **Records Clerk** | Police | Normal | Completes vulnerable sector checks assigned to them |
 | **Records Supervisor** | Police | Admin | Assigns checks to clerks, reviews and releases results, processes disclosures |
 
-One person can hold several roles. A parent who also volunteers sees both sets of screens.
+One person can hold several roles. A parent who also volunteers sees both sets of pages in the sidebar.
 
 ## Work requests
 
@@ -93,14 +93,14 @@ The application is layered so that each layer has one responsibility and depends
 
 | Layer | Package | Responsibility |
 |---|---|---|
-| View | `ui` | Swing screens only: no SQL, no business rules |
+| View | `fx` | JavaFX screens and the `app.css` theme: no SQL, no business rules |
 | Controller | `controller` | Translates user actions into service calls |
 | Service | `service` | Business rules and transactions |
 | Data access | `dao`, `dao.mysql` | DAO interfaces and their MySQL JDBC implementations; all SQL lives here |
 | Model | `model` | Domain classes and enums |
 
 **Design patterns**
-- **MVC** separates the Swing views from the logic behind them.
+- **MVC** separates the JavaFX views from the logic behind them. The project proved this too: the interface was rebuilt from Swing to JavaFX without changing a single controller, service, or DAO.
 - **DAO** keeps all SQL behind interfaces, so the database can be swapped without touching business logic. The project proved this by migrating from Oracle to MySQL: only the `dao.mysql` package, the connection URL, and one block of `AppContext` changed.
 - **Strategy** (`TagPrinter`) lets the console printer be replaced by a real label printer.
 - **Singleton** (`DatabaseConnection`) manages the single JDBC connection for this desktop app.
@@ -125,7 +125,7 @@ The application is layered so that each layer has one responsibility and depends
 
 ## Tech stack
 
-- Java 17+, Swing
+- Java 17+, JavaFX 21 (OpenJFX)
 - MySQL 8.4, running in Docker
 - JDBC (MySQL Connector/J)
 - MySQL Workbench for viewing data
@@ -162,12 +162,19 @@ Each script can be rerun at any time to reset the database to its starting state
 
 Copy `db.properties.example` to `db.properties` in the project root and enter the app password. `db.properties` is excluded from Git so credentials are never committed.
 
-### 4. Open and run in NetBeans
+### 4. Get JavaFX
+
+Download the **JavaFX 21 SDK** for your operating system from openjfx.io (gluonhq.com/products/javafx), unzip it, and place the whole `javafx-sdk-21...` folder inside this project's `lib/` folder. Keep the folder intact: the jars in its `lib` subfolder load native libraries from the SDK's own folders. The SDK is excluded from Git because of its size.
+
+### 5. Open and run in NetBeans
 
 1. File > Open Project > select this folder.
-2. Add the MySQL Connector/J jar (in `lib/`) under Libraries.
+2. Under Libraries, add the MySQL Connector/J jar and every jar in `lib/javafx-sdk-21.../lib`.
 3. Project Properties > Run > Main Class: `kidscheckin.KidsCheckInApp`.
 4. Clean and Build, then Run. Printed tags appear in the Output window.
+
+`KidsCheckInApp` deliberately does not extend `javafx.application.Application`, which lets JavaFX run from the classpath without module settings. If your setup still reports missing JavaFX components, add these VM Options under Project Properties > Run (adjust the path):
+`--module-path "lib/javafx-sdk-21.0.x/lib" --add-modules javafx.controls`
 
 ## Demo accounts
 
@@ -197,18 +204,18 @@ KidsCheckIn/
 │   ├── db/             DatabaseConnection
 │   ├── service/        Business rules and transactions
 │   ├── controller/     UI event handling
-│   ├── ui/             Swing screens and dialogs
+│   ├── fx/             JavaFX screens, dialogs, and app.css theme
 │   ├── printing/       Tag printing (Strategy)
 │   ├── util/           Password hashing, code generation
 │   ├── AppContext.java Composition root
 │   └── KidsCheckInApp.java
 ├── docs/               Diagrams, screenshots, test scenarios
-├── lib/                MySQL Connector/J driver
+├── lib/                MySQL Connector/J driver (and the JavaFX SDK, not committed)
 └── *.sql               Database setup scripts
 ```
 
 ## Known limitations
 
 - Passwords use unsalted SHA-256 for this course demo. A production system would use bcrypt or Argon2.
-- Database calls run on the Swing event thread, which is acceptable at this scale; a larger system would use `SwingWorker`.
+- Database calls run on the JavaFX application thread, which is acceptable at this scale; a larger system would use background `Task`s.
 - One shared JDBC connection. A multi-user server would use a connection pool.

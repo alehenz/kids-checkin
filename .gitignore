@@ -4,3 +4,5 @@ dist/
 nbproject/private/
 # Local database credentials: never commit
 db.properties
+# JavaFX SDK (large; each developer downloads it, see README)
+lib/javafx-sdk*/
