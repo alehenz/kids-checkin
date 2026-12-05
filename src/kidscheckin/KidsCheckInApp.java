@@ -1,18 +1,16 @@
 package kidscheckin;
 
-import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
-import kidscheckin.ui.LoginFrame;
+import javafx.application.Application;
+import kidscheckin.fx.FxApp;
 
-/** Entry point. Set this as the Main Class in NetBeans project properties (Run). */
+/**
+ * Entry point. Set this as the Main Class in NetBeans (Project Properties > Run).
+ * It deliberately does NOT extend Application: launching JavaFX from a plain class
+ * lets the JavaFX jars run from the classpath without module-path settings.
+ */
 public class KidsCheckInApp {
 
     public static void main(String[] args) {
-        try {
-            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (Exception ignored) {
-            // Default look and feel is fine.
-        }
-        SwingUtilities.invokeLater(() -> new LoginFrame(new AppContext()).setVisible(true));
+        Application.launch(FxApp.class, args);
     }
 }

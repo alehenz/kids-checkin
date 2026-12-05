@@ -13,7 +13,7 @@ import java.util.Properties;
  * Settings come from db.properties in the project root (the folder NetBeans
  * runs from). Defaults match the MySQL Docker container described in the README.
  *
- * Trade-off: a Singleton is global state. Fine for a single-user Swing app,
+ * Trade-off: a Singleton is global state. Fine for a single-user desktop app,
  * but a multi-user server would use a connection pool instead.
  */
 public final class DatabaseConnection {
