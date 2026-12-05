@@ -1,0 +1,226 @@
+/* Kids Check-In theme. Looked-up colors (-kc-*) let the police workspace
+   swap the palette with one style class on the root (theme-police). */
+.root {
+    -kc-accent: #6d4aff;
+    -kc-accent-dark: #5634e8;
+    -kc-accent-soft: #efeaff;
+    -kc-sidebar: #1c1835;
+    -kc-sidebar-hover: #2a2550;
+    -kc-bg: #f4f5fa;
+    -kc-surface: #ffffff;
+    -kc-border: #e3e5ee;
+    -kc-text: #1d2130;
+    -kc-muted: #6b7184;
+    -fx-font-family: "Segoe UI", "Helvetica Neue", "Arial";
+    -fx-font-size: 13px;
+    -fx-background-color: -kc-bg;
+    -fx-accent: -kc-accent;
+    -fx-focus-color: -kc-accent;
+    -fx-faint-focus-color: transparent;
+}
+
+.theme-police {
+    -kc-accent: #2563eb;
+    -kc-accent-dark: #1d4ed8;
+    -kc-accent-soft: #e6efff;
+    -kc-sidebar: #0f1f3d;
+    -kc-sidebar-hover: #1a3160;
+}
+
+/* ---------- Sidebar ---------- */
+.sidebar {
+    -fx-background-color: -kc-sidebar;
+    -fx-padding: 22 14 16 14;
+    -fx-spacing: 3;
+    -fx-pref-width: 248;
+    -fx-min-width: 248;
+}
+.brand-mark {
+    -fx-background-color: -kc-accent;
+    -fx-background-radius: 10;
+    -fx-min-width: 38; -fx-min-height: 38; -fx-max-width: 38; -fx-max-height: 38;
+    -fx-alignment: center;
+    -fx-text-fill: white;
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+}
+.brand-title { -fx-text-fill: white; -fx-font-size: 16px; -fx-font-weight: bold; }
+.brand-subtitle { -fx-text-fill: rgba(255,255,255,0.55); -fx-font-size: 11.5px; }
+.user-card {
+    -fx-background-color: rgba(255,255,255,0.06);
+    -fx-background-radius: 10;
+    -fx-padding: 10 12;
+    -fx-spacing: 2;
+}
+.user-name { -fx-text-fill: white; -fx-font-weight: bold; }
+.user-roles { -fx-text-fill: rgba(255,255,255,0.55); -fx-font-size: 11.5px; }
+.nav-section {
+    -fx-text-fill: rgba(255,255,255,0.40);
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 16 12 4 12;
+}
+.nav-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: rgba(255,255,255,0.82);
+    -fx-alignment: center-left;
+    -fx-padding: 9 12;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+    -fx-font-size: 13px;
+}
+.nav-button:hover { -fx-background-color: -kc-sidebar-hover; }
+.nav-button:selected { -fx-background-color: -kc-accent; -fx-text-fill: white; -fx-font-weight: bold; }
+.nav-button:disabled { -fx-opacity: 0.38; }
+.logout-button {
+    -fx-background-color: transparent;
+    -fx-border-color: rgba(255,255,255,0.18);
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-text-fill: rgba(255,255,255,0.8);
+    -fx-padding: 8 12;
+    -fx-cursor: hand;
+}
+.logout-button:hover { -fx-background-color: -kc-sidebar-hover; }
+
+/* ---------- Header and pages ---------- */
+.header {
+    -fx-background-color: -kc-surface;
+    -fx-padding: 18 28 16 28;
+    -fx-border-color: transparent transparent -kc-border transparent;
+    -fx-spacing: 12;
+}
+.page-title { -fx-font-size: 21px; -fx-font-weight: bold; -fx-text-fill: -kc-text; }
+.page-subtitle { -fx-text-fill: -kc-muted; }
+.context-chip {
+    -fx-background-color: -kc-accent-soft;
+    -fx-background-radius: 999;
+    -fx-padding: 6 14;
+    -fx-text-fill: -kc-accent-dark;
+    -fx-font-weight: bold;
+    -fx-font-size: 12px;
+}
+.page { -fx-padding: 22 28 28 28; -fx-spacing: 16; -fx-background-color: -kc-bg; }
+.scroll-pane, .scroll-pane > .viewport { -fx-background-color: -kc-bg; -fx-background-insets: 0; -fx-padding: 0; }
+
+.card {
+    -fx-background-color: -kc-surface;
+    -fx-background-radius: 12;
+    -fx-padding: 18;
+    -fx-spacing: 12;
+    -fx-effect: dropshadow(gaussian, rgba(25,20,70,0.07), 16, 0, 0, 3);
+}
+.card-title { -fx-font-size: 14.5px; -fx-font-weight: bold; -fx-text-fill: -kc-text; }
+.card-hint { -fx-text-fill: -kc-muted; -fx-font-size: 12px; }
+.muted { -fx-text-fill: -kc-muted; }
+.field-label { -fx-text-fill: -kc-muted; -fx-font-size: 12px; -fx-font-weight: bold; }
+.big-number { -fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: -kc-accent; }
+
+.status-text {
+    -fx-font-family: "Consolas", "Menlo", monospace;
+    -fx-font-size: 12.5px;
+}
+
+/* ---------- Banners ---------- */
+.banner { -fx-background-radius: 8; -fx-padding: 10 14; -fx-font-size: 12.5px; }
+.banner-info { -fx-background-color: -kc-accent-soft; -fx-text-fill: -kc-accent-dark; }
+.banner-warning { -fx-background-color: #fff3e0; -fx-text-fill: #8a4b00; -fx-font-weight: bold; }
+.banner-success { -fx-background-color: #e5f6ec; -fx-text-fill: #17693e; -fx-font-weight: bold; }
+
+/* ---------- Buttons ---------- */
+.button {
+    -fx-background-radius: 8;
+    -fx-padding: 8 16;
+    -fx-cursor: hand;
+    -fx-font-size: 12.5px;
+}
+.button.primary { -fx-background-color: -kc-accent; -fx-text-fill: white; -fx-font-weight: bold; }
+.button.primary:hover { -fx-background-color: -kc-accent-dark; }
+.button.secondary {
+    -fx-background-color: -kc-surface;
+    -fx-border-color: #cfd3df;
+    -fx-border-radius: 8;
+    -fx-text-fill: -kc-text;
+}
+.button.secondary:hover { -fx-background-color: #f2f3f8; }
+.button.danger { -fx-background-color: #fdecec; -fx-text-fill: #b42318; -fx-font-weight: bold; }
+.button.danger:hover { -fx-background-color: #fbd9d9; }
+.button.link {
+    -fx-background-color: transparent;
+    -fx-text-fill: white;
+    -fx-underline: true;
+    -fx-padding: 4 6;
+}
+
+/* ---------- Inputs, lists, tables ---------- */
+.text-field, .password-field, .text-area, .combo-box, .date-picker, .list-view, .table-view {
+    -fx-background-radius: 8;
+}
+.text-field, .password-field { -fx-padding: 7 10; }
+.list-view, .table-view {
+    -fx-border-color: -kc-border;
+    -fx-border-radius: 8;
+}
+.table-view .column-header-background { -fx-background-radius: 8 8 0 0; }
+.table-view .column-header, .table-view .filler { -fx-background-color: #f7f8fc; }
+.table-view .column-header .label { -fx-font-weight: bold; -fx-text-fill: -kc-muted; }
+/* Selected rows in lists and tables */
+.list-view .list-cell:filled:selected,
+.table-view .table-row-cell:filled:selected {
+    -fx-background-color: -kc-accent;
+    -fx-text-fill: white;
+}
+.table-view .table-row-cell:filled:selected .table-cell { -fx-text-fill: white; }
+
+/* Combo boxes and date pickers: the closed box stays white with dark text */
+.combo-box, .date-picker {
+    -fx-background-color: #cfd3df, white;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 8, 7;
+}
+.combo-box .list-cell,
+.combo-box .list-cell:selected,
+.combo-box .list-cell:hover {
+    -fx-background-color: transparent;
+    -fx-text-fill: -kc-text;
+}
+.combo-box .arrow-button, .date-picker .arrow-button {
+    -fx-background-color: transparent;
+}
+.combo-box:focused, .date-picker:focused {
+    -fx-background-color: -kc-accent, white;
+}
+
+/* The open dropdown list: violet only for the hovered or selected option */
+.combo-box-popup .list-view .list-cell {
+    -fx-background-color: white;
+    -fx-text-fill: -kc-text;
+}
+.combo-box-popup .list-view .list-cell:hover {
+    -fx-background-color: -kc-accent-soft;
+    -fx-text-fill: -kc-accent-dark;
+}
+.combo-box-popup .list-view .list-cell:filled:selected {
+    -fx-background-color: -kc-accent;
+    -fx-text-fill: white;
+}
+
+/* ---------- Badges ---------- */
+.badge { -fx-background-radius: 999; -fx-padding: 2 10; -fx-font-size: 11px; -fx-font-weight: bold; }
+.badge-green { -fx-background-color: #e3f6ea; -fx-text-fill: #17693e; }
+.badge-blue  { -fx-background-color: #e6efff; -fx-text-fill: #1d4ed8; }
+.badge-amber { -fx-background-color: #fff3df; -fx-text-fill: #8a4b00; }
+.badge-red   { -fx-background-color: #fdecec; -fx-text-fill: #b42318; }
+.badge-gray  { -fx-background-color: #eef0f4; -fx-text-fill: #4b5162; }
+
+/* ---------- Login ---------- */
+.login-root { -fx-background-color: linear-gradient(to bottom right, #1c1835 0%, #3b2a8f 55%, #6d4aff 100%); }
+.login-card {
+    -fx-background-color: white;
+    -fx-background-radius: 16;
+    -fx-padding: 34 36 28 36;
+    -fx-spacing: 14;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.30), 30, 0, 0, 8);
+}
+.login-title { -fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: -kc-text; }
+.login-footer { -fx-text-fill: rgba(255,255,255,0.7); -fx-font-size: 12px; }
