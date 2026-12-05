@@ -1,0 +1,215 @@
+@startuml
+title Kids Check-In: Domain Class Diagram
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #6D4AFF
+  HeaderBackgroundColor #F3F0FF
+}
+hide empty members
+
+package "Ecosystem" {
+  class Enterprise {
+    -enterpriseId : int
+    -name : String
+    -type : EnterpriseType
+    -policeOrgCode : String
+  }
+  class Organization {
+    -orgId : int
+    -name : String
+    -type : OrganizationType
+  }
+  enum Role {
+    GUARDIAN
+    VOLUNTEER
+    ADMIN
+    POLICE_CLERK
+    POLICE_SUPERVISOR
+    +getOrganizationType() : OrganizationType
+  }
+  enum OrganizationType {
+    KIDS_MINISTRY
+    PASTORAL_OFFICE
+    RECORDS_CHECK_UNIT
+  }
+}
+
+package "Families" {
+  class Household {
+    -householdId : int
+    -name : String
+    -address : String
+    -status : HouseholdStatus
+    +isActive() : boolean
+  }
+  class Person {
+    -personId : int
+    -firstName : String
+    -lastName : String
+    -email : String
+    -phone : String
+    -roles : Set<Role>
+    -active : boolean
+    +hasRole(Role) : boolean
+    +isApprovedVolunteer() : boolean
+  }
+  class VolunteerProfile {
+    -status : ClearanceStatus
+    -checkDate : LocalDate
+    +isApproved() : boolean
+  }
+  class Child {
+    -childId : int
+    -firstName : String
+    -lastName : String
+    -dob : LocalDate
+    -walking : boolean
+    -allergies : String
+    -disability : String
+    -careNotes : String
+    -active : boolean
+    +getAgeOn(LocalDate) : int
+    +hasCareAlert() : boolean
+  }
+  class AuthorizedPickup {
+    -fullName : String
+    -relationship : String
+    -restricted : boolean
+  }
+}
+
+package "Sunday operations" {
+  class Service {
+    -serviceId : int
+    -name : String
+    -start : LocalDateTime
+    -status : ServiceStatus
+    +isOpen() : boolean
+  }
+  class Room {
+    -roomId : int
+    -name : String
+    -capacity : int
+    -minAge : int
+    -maxAge : int
+    +accepts(int age) : boolean
+  }
+  class HouseholdCode {
+    -code : String
+    -status : CodeStatus
+    +isActive() : boolean
+  }
+  class Attendance {
+    -checkinTime : LocalDateTime
+    -checkoutTime : LocalDateTime
+    -status : AttendanceStatus
+    -override : boolean
+    -releasedTo : String
+    -cancelledAt : LocalDateTime
+    +isCheckedIn() : boolean
+  }
+  class VolunteerAttendance {
+    -duty : Duty
+    -checkinTime : LocalDateTime
+  }
+  class Incident {
+    -type : String
+    -description : String
+    -reportedAt : LocalDateTime
+  }
+}
+
+package "Work requests" {
+  abstract class WorkRequest {
+    -requestId : int
+    -status : WorkRequestStatus
+    -message : String
+    -resolution : String
+    -createdAt : LocalDateTime
+    -resolvedAt : LocalDateTime
+    +{abstract} getType() : WorkRequestType
+    #{abstract} allowedNext() : Set<WorkRequestStatus>
+    +{abstract} getSummary() : String
+    +canMoveTo(WorkRequestStatus) : boolean
+    +moveTo(WorkRequestStatus) : void
+    +isOpen() : boolean
+  }
+  class VolunteerApplicationRequest
+  class PoliceCheckRequest {
+    -feePaid : boolean
+    -orgCode : String
+    -result : CheckResult
+  }
+  class DisclosureRequest {
+    -disclosedResult : CheckResult
+  }
+  class InterviewRequest {
+    -scheduledAt : LocalDateTime
+    -outcome : InterviewOutcome
+  }
+  class RemovalRequest {
+    +isForChild() : boolean
+  }
+  class WorkRequestFactory <<Factory>> {
+    +{static} create(WorkRequestType) : WorkRequest
+  }
+  class OnboardingStatus {
+    +isDisclosedClear() : boolean
+    +isInterviewPassed() : boolean
+    +isReadyForApproval() : boolean
+    +describeForApplicant() : String
+    +describeForChurch() : String
+  }
+}
+
+' ---------------- Ecosystem hierarchy
+Enterprise "1" *-- "1..*" Organization
+Person "1" --> "1..*" Role : holds
+Role ..> OrganizationType : belongs to
+Organization ..> OrganizationType
+
+' ---------------- Families
+Household "0..1" o-- "0..*" Person : members
+Household "1" *-- "0..*" Child
+Household "1" *-- "0..*" AuthorizedPickup
+Person "1" *-- "0..1" VolunteerProfile
+
+' ---------------- Operations
+HouseholdCode "0..*" --> "1" Household
+HouseholdCode "0..*" --> "1" Service
+Attendance "1..*" --> "1" HouseholdCode : covered by
+Attendance "0..*" --> "1" Child
+Attendance "0..*" --> "1" Room
+Attendance "0..*" --> "1" Person : checked in by
+VolunteerAttendance "0..*" --> "1" Person
+VolunteerAttendance "0..*" --> "1" Service
+VolunteerAttendance "0..*" --> "0..1" Room
+Incident "0..*" --> "1" Service
+Incident "0..*" --> "0..1" Child
+Incident "0..*" --> "1" Person : reported by
+
+' ---------------- Work requests
+WorkRequest <|-- VolunteerApplicationRequest
+WorkRequest <|-- PoliceCheckRequest
+WorkRequest <|-- DisclosureRequest
+WorkRequest <|-- InterviewRequest
+WorkRequest <|-- RemovalRequest
+WorkRequest "0..*" --> "1" Person : sender
+WorkRequest "0..*" --> "1" Person : subject
+WorkRequest "0..*" --> "1" Organization : receiver queue
+DisclosureRequest "0..1" --> "1" PoliceCheckRequest : releases
+RemovalRequest "0..*" --> "0..1" Child : target
+RemovalRequest "0..*" --> "0..1" Person : target
+WorkRequestFactory ..> WorkRequest : creates
+OnboardingStatus o-- "0..1" VolunteerApplicationRequest
+OnboardingStatus o-- "0..1" PoliceCheckRequest
+OnboardingStatus o-- "0..1" DisclosureRequest
+OnboardingStatus o-- "0..1" InterviewRequest
+
+note bottom of WorkRequest
+  Each subclass defines its own lifecycle in allowedNext(),
+  e.g. Police check: Submitted > Assigned > Completed > Released.
+  Stored in one table (single-table inheritance).
+end note
+@enduml

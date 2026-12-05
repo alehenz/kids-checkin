@@ -1,0 +1,142 @@
+@startuml
+title Kids Check-In: Architecture Class Diagram (MVC + DAO)
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+}
+skinparam package {
+  BackgroundColor #FAFAFD
+}
+hide empty members
+
+package "View (kidscheckin.fx, JavaFX)" {
+  class FxApp {
+    +start(Stage) : void
+  }
+  class MainView {
+    -buildSidebar() : void
+    -onShiftStarted() : void
+  }
+  interface Page {
+    +getTitle() : String
+    +getSubtitle() : String
+    +refresh() : void
+  }
+  class CheckInPage
+  class OnboardingPage
+  class RecordsQueuePage
+  class "Other pages (14)" as OtherPages
+  class FormDialog
+  class Ui
+}
+
+package "Controller (kidscheckin.controller)" {
+  class CheckInController
+  class OnboardingController
+  class PoliceController
+  class "Other controllers (9)" as OtherControllers
+}
+
+package "Service (kidscheckin.service)" {
+  class CheckInService {
+    +searchFamilies(String) : List<Household>
+    +checkIn(...) : CheckInResult
+    +reprintTags(...) : int
+  }
+  class OnboardingService {
+    +submitPoliceCheck(...) : void
+    +consentToDisclose(Person) : void
+    ~transition(WorkRequest, WorkRequestStatus) : void
+  }
+  class PoliceRecordsService {
+    +assign(...) : void
+    +complete(...) : void
+    +release(...) : void
+    +processDisclosure(...) : void
+  }
+  class "Other services (11)" as OtherServices
+  class Session
+  class BusinessRuleException
+}
+
+package "Data access (kidscheckin.dao)" {
+  interface HouseholdDAO
+  interface AttendanceDAO
+  interface HouseholdCodeDAO
+  interface WorkRequestDAO
+  interface "Other DAO interfaces (9)" as OtherDAO
+}
+
+package "MySQL implementation (kidscheckin.dao.mysql)" {
+  class MySqlHouseholdDAO
+  class MySqlAttendanceDAO
+  class MySqlHouseholdCodeDAO
+  class MySqlWorkRequestDAO
+}
+
+package "Infrastructure" {
+  class DatabaseConnection <<Singleton>> {
+    -{static} instance : DatabaseConnection
+    +{static} getInstance() : DatabaseConnection
+    +getConnection() : Connection
+    +beginTransaction() : void
+    +commit() : void
+    +rollback() : void
+  }
+  interface TagPrinter <<Strategy>> {
+    +printChildTag(...) : void
+    +printParentTag(...) : void
+  }
+  class ConsoleTagPrinter
+  class AppContext <<Composition root>>
+}
+
+' ---------------- View
+FxApp --> MainView
+MainView o-- "1..*" Page
+CheckInPage ..|> Page
+OnboardingPage ..|> Page
+RecordsQueuePage ..|> Page
+OtherPages ..|> Page
+
+' ---------------- One vertical slice per area
+CheckInPage --> CheckInController
+CheckInController --> CheckInService
+CheckInService --> HouseholdDAO
+CheckInService --> AttendanceDAO
+CheckInService --> HouseholdCodeDAO
+CheckInService --> TagPrinter
+
+OnboardingPage --> OnboardingController
+OnboardingController --> OnboardingService
+OnboardingService --> WorkRequestDAO
+RecordsQueuePage --> PoliceController
+PoliceController --> PoliceRecordsService
+PoliceRecordsService --> OnboardingService : lifecycle\ntransitions
+PoliceRecordsService --> WorkRequestDAO
+
+' ---------------- Implementations
+MySqlHouseholdDAO ..|> HouseholdDAO
+MySqlAttendanceDAO ..|> AttendanceDAO
+MySqlHouseholdCodeDAO ..|> HouseholdCodeDAO
+MySqlWorkRequestDAO ..|> WorkRequestDAO
+ConsoleTagPrinter ..|> TagPrinter
+MySqlHouseholdDAO ..> DatabaseConnection
+MySqlAttendanceDAO ..> DatabaseConnection
+MySqlHouseholdCodeDAO ..> DatabaseConnection
+MySqlWorkRequestDAO ..> DatabaseConnection
+
+' ---------------- Wiring
+AppContext ..> CheckInService : creates
+AppContext ..> MySqlHouseholdDAO : creates
+AppContext ..> ConsoleTagPrinter : creates
+AppContext ..> CheckInController : creates
+
+note right of CheckInService
+  Business rules live here and depend only on
+  DAO interfaces (dependency inversion).
+  Oracle-to-MySQL and Swing-to-JavaFX migrations
+  changed no service code.
+end note
+@enduml
